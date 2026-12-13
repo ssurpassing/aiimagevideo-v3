@@ -270,6 +270,7 @@ export async function settleStripeEvent(event: Stripe.Event, stripe: Stripe, sto
           amount: existingSub.creditsAmount,
           expiresAt: periodEnd,
           scene: 'renewal',
+          paidCents: invoice.amount_paid,
           description: `${existingSub.productName || existingSub.planName || 'Subscription'} renewal credits`,
           orderNo: invoiceKey || undefined,
           subscriptionNo: existingSub.subscriptionNo,

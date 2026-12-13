@@ -1,3 +1,5 @@
+import { monitor } from './ops/monitor';
+import { record } from './ops/events';
 import { and, asc, eq, inArray, lt } from 'drizzle-orm';
 import { getDb } from './db';
 import { aiTask } from './db/schema';
@@ -39,6 +41,10 @@ export function startMaintenance() {
     };
     setTimeout(run, 10_000).unref();
   }
-  schedule(purgeExpiredVideos, 'r2-cleanup');
+  schedule(async () => {
+    const deleted = await purgeExpiredVideos();
+    await record('cleanup','R2',null,{deleted});
+  }, 'r2-cleanup');
+  schedule(monitor, 'monitor');
   schedule(reconcile, 'task-retry');
 }

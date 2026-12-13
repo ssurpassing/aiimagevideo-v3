@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { videoExpiry, isExpired } from '@/lib/storage/retention';
 import crypto from 'crypto';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -373,6 +374,7 @@ export async function submitMediaTask(params: SubmitMediaParams) {
     durationSec: params.durationSec,
   });
   const def = norm.def;
+  if (configs['ops_pause_' + def.id] === '1') throw new Error('Model temporarily paused');
   const validRoleRefs = Array.isArray(params.referenceRoles)
     ? params.referenceRoles.filter(
         (r) => r && typeof r.url === 'string' && r.url.startsWith('http')
@@ -846,6 +848,7 @@ export async function handleKieWebhook(params: {
         ? params.payload.message
         : undefined;
 
+  await record('callback', task.id, task.userId, {code:topCode});
   const result = await finalizeMediaTaskFromRecord({
     task,
     data: rawData,

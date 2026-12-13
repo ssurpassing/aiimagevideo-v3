@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { generateText } from 'ai';
 import { getAdvisorLanguageModel } from '@/lib/ai/provider';
 import { checkAdminAccess, maskSecret } from '@/lib/auth/admin-guard';
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
   }
 
   await getRuntimeConfigs(true);
+  await record('audit','llm:save',access.user?.id);
   return Response.json({ saved: true });
 }
 

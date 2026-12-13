@@ -1,0 +1,21 @@
+name: V3 availability
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check V3 homepage and database
+        run: |
+          set -euo pipefail
+          check() {
+            curl -fsS --retry 2 --retry-delay 4 --max-time 18 "https://v3.aiimagevideo.io$1"
+          }
+          check / > index.html
+          grep -qi '<html' index.html
+          check /api/health | jq -e '.ok == true'

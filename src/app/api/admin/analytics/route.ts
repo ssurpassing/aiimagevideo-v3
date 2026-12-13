@@ -1,3 +1,5 @@
+import {record} from '@/lib/ops/events';
+import { billingTotals } from '@/lib/ops/metrics';
 import { desc, eq, sql } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { toCreditNum } from '@/lib/billing/credits';
@@ -22,8 +24,10 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const forceFresh = url.searchParams.get('fresh') === '1';
 
+  const inspect=url.searchParams.get('inspect')==='1';
+  if(inspect) await record('audit','inspect',access.user?.id);
   const payload = await getSwrCached(
-    'admin:analytics',
+    'admin:analytics:'+inspect,
     { ttlMs: 25_000, staleMs: 120_000, forceFresh },
     async () => {
       const db = getDb();
@@ -57,7 +61,7 @@ export async function GET(req: Request) {
             id: v3CreativeSession.id,
             userId: v3CreativeSession.userId,
             userEmail: user.email,
-            title: v3CreativeSession.title,
+            title: inspect ? v3CreativeSession.title : v3CreativeSession.id,
             vertical: v3CreativeSession.vertical,
             playbookSlug: v3CreativeSession.playbookSlug,
             assetCount: sql<number>`coalesce(jsonb_array_length(${v3CreativeSession.generatedAssetsJson}), 0)::int`,
@@ -73,12 +77,12 @@ export async function GET(req: Request) {
             m.session_id,
             m.role,
             m.created_at,
-            coalesce(
+            case when ${inspect} then coalesce(
               (SELECT string_agg(left(p->>'text', 280), ' ')
                FROM jsonb_array_elements(m.parts_json) p
                WHERE p->>'type' = 'text'),
               ''
-            ) AS text_preview,
+            ) else '' end AS text_preview,
             coalesce(
               (SELECT array_agg(DISTINCT replace(p->>'type', 'tool-', ''))
                FROM jsonb_array_elements(m.parts_json) p
@@ -196,11 +200,8 @@ export async function GET(req: Request) {
         };
       });
 
-      const activeSubs = subs.filter((s) => s.status === 'active');
-      const mrrCents = activeSubs.reduce((sum, s) => {
-        const amt = s.amount || 0;
-        return sum + (s.interval === 'year' ? Math.round(amt / 12) : amt);
-      }, 0);
+      const [totals] = await db.execute(billingTotals);
+      const mrrCents = Number(totals.mrr);
 
       const sessionRecords = sessions.map((s) => {
         const transcript = msgsBySession.get(s.id) || [];
@@ -222,14 +223,14 @@ export async function GET(req: Request) {
       return {
         growth: {
           totalUsers: realTotalUsers,
-          paidSubscribers: activeSubs.length,
+          paidSubscribers: Number(totals.paying),
           paidConversionPct:
             realTotalUsers > 0
-              ? Number(((activeSubs.length / realTotalUsers) * 100).toFixed(1))
+              ? Number(((Number(totals.paying) / realTotalUsers) * 100).toFixed(1))
               : 0,
           mrrUsd: Number((mrrCents / 100).toFixed(2)),
-          totalBoards: sessions.length,
-          totalMessages: rawMsgs.length,
+          totalBoards: Number(totals.boards),
+          totalMessages: Number(totals.messages),
           totalRenders,
           playbookMix: Array.from(pbBreakdownRes).map((r) => {
             const row = r as Record<string, unknown>;
@@ -248,5 +249,5 @@ export async function GET(req: Request) {
     }
   );
 
-  return Response.json(payload);
+  return Response.json(payload,{headers:{'Cache-Control':'private,no-store'}});
 }

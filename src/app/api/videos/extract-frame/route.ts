@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { getCurrentUser } from '@/lib/auth';
 import { extractLastFrameToR2 } from '@/lib/media/ffmpeg';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
     }
 
     const result = await extractLastFrameToR2(videoUrl);
+    await record('frame', '', user.id);
     return Response.json(result);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to extract final frame';

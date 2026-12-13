@@ -89,6 +89,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     if (!res?.user) return null;
 
     const db = getDb();
+    const cfg = await getRuntimeConfigs();
+    if (cfg['ops_suspend_' + res.user.id] === '1') return null;
     const now = new Date();
     const roles = await db
       .select({ name: schema.role.name, status: schema.role.status })

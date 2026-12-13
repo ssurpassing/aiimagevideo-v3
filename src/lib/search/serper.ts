@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { getRuntimeConfigs } from '@/lib/db';
 import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
 import { logSystemEvent } from '@/lib/telemetry';
@@ -69,6 +70,7 @@ export async function serperWebSearch(
       signal: AbortSignal.timeout(12_000),
     });
 
+    await record('service', 'Serper', null, {ok:res.ok, ms:Date.now()-startedAt});
     if (!res.ok) {
       const errText = await res.text().catch(() => res.statusText);
       await logSystemEvent({
@@ -116,6 +118,7 @@ export async function serperWebSearch(
       answerBox: json.answerBox?.answer || json.answerBox?.snippet,
     };
   } catch (err) {
+    await record('service', 'Serper', null, {ok:false});
     const message = err instanceof Error ? err.message : 'Serper request failed';
     await logSystemEvent({
       level: 'error',
@@ -144,6 +147,7 @@ export async function serperImageSearch(
   }
 
   try {
+    const startedAt = Date.now();
     const res = await fetch('https://google.serper.dev/images', {
       method: 'POST',
       headers: {
@@ -157,6 +161,7 @@ export async function serperImageSearch(
       signal: AbortSignal.timeout(12_000),
     });
 
+    await record('service', 'Serper', null, {ok:res.ok, ms:Date.now()-startedAt});
     if (!res.ok) {
       return { ok: false, query, images: [], error: `Serper Images HTTP ${res.status}` };
     }
@@ -188,6 +193,7 @@ export async function serperImageSearch(
 
     return { ok: true, query, images };
   } catch (err) {
+    await record('service', 'Serper', null, {ok:false});
     return {
       ok: false,
       query,

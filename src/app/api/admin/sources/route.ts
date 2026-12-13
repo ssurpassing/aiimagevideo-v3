@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import crypto from 'crypto';
 import { desc, eq } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
@@ -59,6 +60,7 @@ export async function POST(req: Request) {
     })
     .onConflictDoNothing();
 
+  await record('audit', 'sources:' + req.method, access.user?.id, {target: id});
   return Response.json({ ok: true, id });
 }
 
@@ -79,5 +81,6 @@ export async function PATCH(req: Request) {
     .update(v3KbSource)
     .set({ enabled: Boolean(body.enabled), updatedAt: new Date() })
     .where(eq(v3KbSource.id, body.id));
+  await record('audit', 'sources:' + req.method, access.user?.id, {target: body.id});
   return Response.json({ ok: true });
 }

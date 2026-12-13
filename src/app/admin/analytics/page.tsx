@@ -1,4 +1,5 @@
 'use client';
+import {opsText} from '@/lib/i18n/ui-extra';
 
 import { useEffect, useState } from 'react';
 import {
@@ -88,13 +89,14 @@ export default function AdminAnalyticsPage() {
   );
   const [aiErr, setAiErr] = useState('');
 
-  const load = async () => {
+  const [inspect,setInspect]=useState(false);
+  const load = async (show=false) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/analytics');
+      const res = await fetch('/api/admin/analytics'+(show?'?inspect=1':''));
       if (res.ok) {
         const json: AnalyticsPayload = await res.json();
-        setData(json);
+        setInspect(show);setData(json);
         if (json.savedReports?.[0]) setActiveReport(json.savedReports[0]);
       }
     } finally {
@@ -365,6 +367,7 @@ export default function AdminAnalyticsPage() {
           <MessageSquare className="h-4 w-4 text-[#CA8A04]" />
           {isZh ? '用户会话记录与 Agent 工具调用透视' : 'User Conversation & Agent Session Inspector'}
         </div>
+        <button className="mb-4 text-xs font-semibold underline" onClick={()=>void load(!inspect)}>{opsText(locale,inspect?'hide':'inspect')}</button>
         {data.sessions.length === 0 ? (
           <p className="py-10 text-center text-xs text-[#7A756A]">
             {isZh

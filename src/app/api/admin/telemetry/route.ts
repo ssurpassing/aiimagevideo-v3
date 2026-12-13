@@ -1,3 +1,4 @@
+import { inventory, kieBalance, stripeProbe } from '@/lib/ops/probes';
 import { desc, eq, sql } from 'drizzle-orm';
 import { generateText } from 'ai';
 import { getAdvisorLanguageModel } from '@/lib/ai/provider';
@@ -151,7 +152,7 @@ export async function POST(req: Request) {
   }
 
   const db = getDb();
-  const cfg = await getRuntimeConfigs(true);
+  await getRuntimeConfigs(true);
   const probes: Array<{
     service: string;
     ok: boolean;
@@ -163,14 +164,14 @@ export async function POST(req: Request) {
   try {
     await db.execute(sql`SELECT 1 AS ok`);
     probes.push({
-      service: 'Supabase Postgres',
+      service: 'PostgreSQL',
       ok: true,
       latencyMs: Date.now() - tDb,
       detail: 'Healthy transaction pooler connection',
     });
   } catch (e) {
     probes.push({
-      service: 'Supabase Postgres',
+      service: 'PostgreSQL',
       ok: false,
       latencyMs: Date.now() - tDb,
       detail: e instanceof Error ? e.message : 'DB unreachable',
@@ -205,21 +206,17 @@ export async function POST(req: Request) {
     detail: sp.ok ? `Returned ${sp.results.length} live result(s)` : sp.error || 'Failed',
   });
 
-  probes.push({
-    service: 'Kie Multi-Model Media (Live Flagships)',
-    ok: Boolean(cfg.kie_api_key),
-    latencyMs: 0,
-    detail: cfg.kie_api_key ? 'API key loaded & ready' : 'Missing kie_api_key',
-  });
-  probes.push({
-    service: 'Cloudflare R2 + Stripe',
-    ok: Boolean(cfg.r2_bucket_name && cfg.r2_access_key && cfg.stripe_secret_key),
-    latencyMs: 0,
-    detail:
-      cfg.r2_bucket_name && cfg.r2_access_key && cfg.stripe_secret_key
-        ? 'R2 bucket + Stripe billing keys verified'
-        : 'Missing R2 or Stripe keys',
-  });
+  for (const [service,probe] of [
+    ['Kie.ai',kieBalance],['Cloudflare R2',()=>inventory(false)],['Stripe',stripeProbe],
+  ] as const) {
+    const start=Date.now();
+    try {
+      const result=await probe();
+      probes.push({service,ok:result!==0,latencyMs:Date.now()-start,detail:typeof result==='number'?String(result):'OK'});
+    } catch {
+      probes.push({service,ok:false,latencyMs:Date.now()-start,detail:'Unavailable'});
+    }
+  }
 
   const allOk = probes.every((p) => p.ok);
   await logSystemEvent({

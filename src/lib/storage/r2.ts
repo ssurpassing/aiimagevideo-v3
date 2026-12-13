@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { expiredVideoKey } from './retention';
 import { logSystemEvent } from '@/lib/telemetry';
 import { AwsClient } from 'aws4fetch';
@@ -32,6 +33,7 @@ export async function uploadBufferToR2(params: {
     region: 'auto',
   });
 
+  const start = Date.now();
   const res = await client.fetch(putUrl, {
     method: 'PUT',
     signal: AbortSignal.timeout(90_000),
@@ -44,6 +46,7 @@ export async function uploadBufferToR2(params: {
     body: bytes as BodyInit,
   });
 
+  await record('service','R2',null,{ok:res.ok,ms:Date.now()-start,bytes:res.ok ? bytes.byteLength : 0});
   if (!res.ok) {
     return { ok: false, error: `R2 PUT failed: ${res.status} ${res.statusText}` };
   }

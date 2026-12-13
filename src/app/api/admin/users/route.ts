@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import crypto from 'crypto';
 import { and, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
@@ -190,6 +191,7 @@ export async function POST(req: Request) {
     }
 
     const updated = await getUserCreditSummary(target[0].id);
+    await record('audit', 'users:' + req.method, access.user?.id, {target: body.userId, action: body.action, amount: amountNum});
     return Response.json({ ok: true, balance: updated.balance });
   } catch (err) {
     return Response.json(
@@ -267,5 +269,6 @@ export async function PATCH(req: Request) {
     }
   }
 
+  await record('audit', 'users:' + req.method, access.user?.id, {target: body.userId, action: body.makeAdmin ? 'promote':'revoke'});
   return Response.json({ ok: true, isAdmin: body.makeAdmin });
 }

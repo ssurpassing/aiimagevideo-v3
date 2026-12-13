@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
+import { opsText } from '@/lib/i18n/ui-extra';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
   BookOpen,
@@ -15,6 +16,15 @@ import {
   ArrowLeft,
   Activity,
   Sparkles,
+  Bell,
+  Cpu,
+  HardDrive,
+  ChartNoAxesCombined,
+  ListChecks,
+  FileText,
+  ScrollText,
+  Search,
+  Wallet,
 } from 'lucide-react';
 import { useLocale } from '@/components/LocaleProvider';
 import { TopNav, type NavUserSummary } from '@/components/TopNav';
@@ -29,56 +39,37 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || '/admin';
-  const { t } = useLocale();
-
-  const navItems = [
-    {
-      href: '/admin',
-      label: t.admin.overview,
-      icon: LayoutDashboard,
-      exact: true,
-    },
-    {
-      href: '/admin/telemetry',
-      label: t.admin.telemetry,
-      icon: Activity,
-    },
-    {
-      href: '/admin/analytics',
-      label: t.admin.analytics,
-      icon: Sparkles,
-    },
-    {
-      href: '/admin/playbooks',
-      label: t.admin.playbooks,
-      icon: BookOpen,
-    },
-    {
-      href: '/admin/kb',
-      label: t.admin.kb,
-      icon: Database,
-    },
-    {
-      href: '/admin/users',
-      label: t.admin.users,
-      icon: Users,
-    },
-    {
-      href: '/admin/billing',
-      label: t.admin.billing,
-      icon: CreditCard,
-    },
-    {
-      href: '/admin/tasks',
-      label: t.admin.tasks,
-      icon: ImageIcon,
-    },
-    {
-      href: '/admin/settings',
-      label: t.admin.settings,
-      icon: Settings,
-    },
-  ];
+  const { t, locale } = useLocale();
+  const params = useSearchParams();
+  const current = pathname === '/admin' ? params.get('view') || 'overview' : pathname.slice(7);
+  const groups = [
+    ['operations', ['overview', 'reports', 'snapshot']],
+    ['system', ['health', 'models', 'queue', 'storage', 'telemetry', 'tasks']],
+    ['audience', ['growth', 'users', 'analytics']],
+    ['money', ['finance', 'billing']],
+    ['content', ['seo', 'playbooks', 'kb', 'settings', 'audit']],
+  ] as const;
+  const links: Record<string, [typeof Activity, string?]> = {
+    overview: [LayoutDashboard],
+    reports: [FileText],
+    snapshot: [ChartNoAxesCombined, opsText(locale, 'legacy')],
+    health: [Bell],
+    models: [Cpu],
+    queue: [ListChecks],
+    storage: [HardDrive],
+    telemetry: [Activity, t.admin.telemetry],
+    tasks: [ImageIcon, t.admin.tasks],
+    growth: [ChartNoAxesCombined],
+    users: [Users, t.admin.users],
+    analytics: [Sparkles, t.admin.analytics],
+    finance: [Wallet],
+    billing: [CreditCard, t.admin.billing],
+    seo: [Search],
+    playbooks: [BookOpen, t.admin.playbooks],
+    kb: [Database, t.admin.kb],
+    settings: [Settings, t.admin.settings],
+    audit: [ScrollText],
+  };
 
   return (
     <div className="min-h-screen bg-[#F9F8F4]">
@@ -86,9 +77,9 @@ export function AdminShell({
 
       <div className="mx-auto flex max-w-[1520px] flex-col lg:flex-row">
         {/* Left Sidebar */}
-        <aside className="shrink-0 border-b border-[#E7E4DC] bg-white lg:min-h-[calc(100vh-3.5rem)] lg:w-64 lg:border-b-0 lg:border-r">
-          <div className="sticky top-14 p-4">
-            <div className="mb-4 rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] p-3">
+        <aside className="shrink-0 border-b border-[#E7E4DC] bg-white lg:min-h-[calc(100vh-3.5rem)] lg:w-56 lg:border-b-0 lg:border-r">
+          <div className="sticky top-14 p-3 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto">
+            <div className="mb-1 hidden lg:block rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] p-3">
               <div className="flex items-center gap-2 text-xs font-bold text-[#141413]">
                 <ShieldCheck className="h-4 w-4 text-[#CA8A04]" />
                 <span>{t.admin.consoleTitle}</span>
@@ -99,38 +90,39 @@ export function AdminShell({
                     isLocalBypass ? 'bg-amber-500' : 'bg-emerald-500'
                   }`}
                 />
-                <span>
-                  {isLocalBypass ? t.admin.localMode : t.admin.verified}
-                </span>
+                <span>{isLocalBypass ? t.admin.localMode : t.admin.verified}</span>
               </div>
             </div>
 
             <nav className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = item.exact
-                  ? pathname === item.href
-                  : pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    prefetch={false}
-                    className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
-                      active
-                        ? 'bg-[#141413] text-white'
-                        : 'text-[#5C584F] hover:bg-[#F5F3ED] hover:text-[#141413]'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? 'text-[#FACC15]' : 'text-[#7A756A]'
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+              {groups.map(([title, items]) => (
+                <div key={title} className="flex shrink-0 gap-1 lg:block">
+                  <div className="hidden px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-stone-400 lg:block">
+                    {opsText(locale, title)}
+                  </div>
+                  {items.map((key) => {
+                    const [Icon, label] = links[key];
+                    const active = current === key || (key === 'users' && current === 'user');
+                    const href =
+                      key === 'overview' ? '/admin' : label ? '/admin/' + key : '/admin?view=' + key;
+                    return (
+                      <Link
+                        key={key}
+                        href={href}
+                        prefetch={false}
+                        aria-current={active ? 'page' : undefined}
+                        className={
+                          'flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ' +
+                          (active ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-amber-50')
+                        }
+                      >
+                        <Icon size={15} className={active ? 'text-yellow-400' : 'text-stone-400'} />
+                        {label || opsText(locale, key)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
 
             <div className="mt-5 hidden border-t border-[#EFECE4] pt-4 lg:block">

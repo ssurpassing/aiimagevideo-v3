@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { UsageEvents } from '@/components/UsageEvents';
 import type { Metadata } from 'next';
 import { LocaleProvider } from '@/components/LocaleProvider';
 import { getHtmlLang } from '@/lib/i18n/locale';
@@ -45,7 +47,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-[#F9F8F4] text-[#141413] antialiased selection:bg-[#FEF08A] selection:text-[#141413]">
-        <LocaleProvider initialLocale={initialLocale}>{children}</LocaleProvider>
+        <LocaleProvider initialLocale={initialLocale}><Suspense fallback={null}><UsageEvents /></Suspense>{children}</LocaleProvider>
       </body>
     </html>
   );

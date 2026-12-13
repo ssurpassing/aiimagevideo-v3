@@ -1,3 +1,4 @@
+import { billingTotals } from '@/lib/ops/metrics';
 import { desc, sql } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { getSwrCached } from '@/lib/cache/server-cache';
@@ -66,20 +67,15 @@ export async function GET(req: Request) {
         where source in ('r2-cleanup','r2-mirror') and created_at > now() - interval '24 hours'
       `);
 
-      const activeSubs = subscriptions.filter((s) => s.status === 'active');
-      const mrrCents = activeSubs.reduce((sum, s) => {
-        const amt = s.amount || 0;
-        return sum + (s.interval === 'year' ? Math.round(amt / 12) : amt);
-      }, 0);
-
+      const [totals] = await db.execute(billingTotals);
       return {
         issues,
         storageErrors: storage.errors,
         summary: {
-          activeCount: activeSubs.length,
-          mrrCents,
-          orderCount: orders.length,
-          ledgerCount: transactions.length,
+          activeCount: Number(totals.subscriptions),
+          mrrCents: Number(totals.mrr),
+          orderCount: Number(totals.orders),
+          ledgerCount: Number(totals.ledger),
         },
         subscriptions,
         orders,

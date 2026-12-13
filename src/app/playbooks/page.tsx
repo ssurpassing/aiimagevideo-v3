@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Sparkles, ArrowRight, Search } from 'lucide-react';
@@ -35,6 +36,9 @@ export default async function PlaybooksPage({
     getCurrentUser(),
     listPublishedPlaybooks({ q, vertical, mediaType: media, limit: 80 }).catch(() => []),
   ]);
+  if (q && q.length <= 48 && !/[@/:?]|\d{6}/.test(q)) {
+    await record('search', q.trim().toLowerCase(), sessionUser?.id, {empty: items.length === 0});
+  }
   const tx = getExtraMessages(locale).explore;
   const badges = getV3ExtraI18n(locale).mediaBadge;
 

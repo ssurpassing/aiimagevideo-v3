@@ -195,7 +195,7 @@ export default function AdminUsersPage() {
                 {users.map((u) => (
                   <tr key={u.id} className="hover:bg-[#FAF9F5]/60">
                     <td className="px-5 py-3.5">
-                      <div className="font-bold text-[#141413]">{u.name}</div>
+                      <a className="font-bold text-[#141413] underline decoration-amber-400 underline-offset-4" href={'/admin?view=user&id='+encodeURIComponent(u.id)}>{u.name} ↗</a>
                       <div className="font-mono text-[11px] text-[#666259]">
                         {u.email}
                       </div>

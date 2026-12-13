@@ -1,0 +1,256 @@
+.desk {
+  --edge: #e8e5dc;
+  --muted: #716d64;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #25241f;
+}
+.desk :is(h1, h2, strong, b) {
+  font-weight: 650;
+}
+.desk h1 {
+  font-size: clamp(22px, 2vw, 30px);
+  letter-spacing: -0.04em;
+}
+.desk h2 {
+  font-size: 15px;
+}
+.desk :is(p, small, time) {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.desk small,
+.desk time {
+  font-size: 11px;
+}
+.desk p[role='alert'],
+.desk [data-state='failed'] {
+  color: #af3128;
+}
+.top,
+.panel header,
+.chart footer,
+.line,
+.chart > div,
+.alert,
+.desk button,
+.desk label,
+.grid span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.top,
+.panel header,
+.chart footer,
+.grid span {
+  justify-content: space-between;
+}
+.desk :is(button, select, input:not([type='checkbox'])) {
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-weight: 550;
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  background: white;
+  max-width: 100%;
+}
+.desk button,
+.desk select {
+  cursor: pointer;
+}
+.desk button:hover,
+.desk button:focus-visible {
+  border-color: #c49427;
+  background: #fffbeb;
+}
+.desk button[aria-pressed='true'] {
+  background: #26251f;
+  color: white;
+  border-color: #26251f;
+}
+.desk button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.desk label {
+  font-size: 12px;
+  color: var(--muted);
+  accent-color: #147665;
+}
+.desk label input[type='number'] {
+  width: 96px;
+}
+.panel,
+.grid > * {
+  background: white;
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  padding: clamp(14px, 1.4vw, 22px);
+  min-width: 0;
+  box-shadow: 0 2px 3px #47361304;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.panel a {
+  color: #116b60;
+  font-weight: 600;
+}
+.panel a:hover {
+  text-decoration: underline;
+}
+.pair,
+.grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.grid > * {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.grid a:hover {
+  border-color: #dcb858;
+}
+.grid span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.grid strong {
+  font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.panel .grid > * {
+  background: #faf9f6;
+  padding: 12px;
+  border: none;
+}
+.panel .grid strong {
+  font-size: 18px;
+}
+.alert {
+  border-radius: 12px;
+  background: #e7f6ed;
+  color: #12604c;
+  padding: 12px 16px;
+}
+.alert[data-issue='true'] {
+  background: #fff1d7;
+  color: #904815;
+}
+.alert time,
+.chart time {
+  margin-left: auto;
+}
+.scroll {
+  overflow: auto;
+  max-height: 68vh;
+}
+.scroll table {
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+  white-space: nowrap;
+}
+.scroll tr:hover {
+  background: #faf9f6;
+}
+.scroll :is(th, td) {
+  padding: 11px 9px;
+  border-bottom: 1px solid #f2f0ea;
+}
+.scroll th {
+  position: sticky;
+  top: 0;
+  background: #faf9f6;
+  color: var(--muted);
+  font-weight: 500;
+}
+.scroll td {
+  max-width: 310px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 64px;
+}
+.scroll td:first-child {
+  min-width: 100px;
+}
+.scroll .line {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.desk [data-state='completed'] {
+  color: #087666;
+}
+.empty {
+  margin: auto;
+  padding: 28px 0;
+}
+.chart {
+  font-size: 11px;
+  color: var(--muted);
+}
+.chart i {
+  display: inline-block;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+}
+.chart svg {
+  width: 100%;
+  height: 164px;
+  margin: 10px 0;
+  cursor: crosshair;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 1.2fr 2fr 0.6fr 0.6fr;
+  gap: 8px;
+  align-items: center;
+  text-align: right;
+  font-size: 12px;
+}
+.bar span {
+  text-align: left;
+}
+.bar div {
+  background: #f6f3ec;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 10px;
+  background: #128776;
+}
+@media (max-width: 1180px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .desk {
+    gap: 12px;
+  }
+  .desk button {
+    padding: 6px 8px;
+  }
+}

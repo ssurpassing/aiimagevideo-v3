@@ -156,6 +156,7 @@ export async function grantUserCredits(params: {
   amount: number;
   validDays?: number;
   expiresAt?: Date;
+  paidCents?: number;
   scene: 'subscription' | 'renewal' | 'payment' | 'gift' | 'refund';
   description: string;
   orderNo?: string;
@@ -177,6 +178,7 @@ export async function grantUserCredits(params: {
     transactionNo: txNo,
     transactionType: 'grant',
     transactionScene: params.scene,
+    metadata: params.paidCents != null ? JSON.stringify({ paidCents: params.paidCents }) : null,
     credits: params.amount.toFixed(4),
     remainingCredits: params.amount.toFixed(4),
     description: params.description,

@@ -2,6 +2,7 @@
 
 import { studioText } from '@/lib/i18n/ui-extra';
 
+import { useModelPolicy } from '@/lib/studio/use-model-policy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -97,6 +98,7 @@ export function AgentComposer({
   onClearSelectedCard: () => void;
 }) {
   const { locale, t } = useLocale();
+  const { paused, promoted } = useModelPolicy();
   const isZh = locale === 'zh';
   const ui = getExtraMessages(locale).studioUi;
   const s2 = getSprint2Messages(locale);
@@ -188,8 +190,14 @@ export function AgentComposer({
     } else {
       list = MODEL_CATALOG.filter((m) => m.mediaType === modelTab);
     }
-    return list;
-  }, [modelTab, modelQuery]);
+    if(!q && modelTab==='featured') list=MODEL_CATALOG.filter(m=>m.featured||promoted.includes(m.id));
+    return list.filter(m=>!paused.includes(m.id)).sort((a,b)=>Number(promoted.includes(b.id))-Number(promoted.includes(a.id)));
+  }, [modelTab, modelQuery, paused, promoted]);
+  useEffect(()=>{
+    if(!paused.includes(preferredModel)) return;
+    const replacement=MODEL_CATALOG.find(m=>m.mediaType===activeModel.mediaType && m.supportsTextToMedia && m.defaultCredits<110 && !paused.includes(m.id));
+    if(replacement) onChangeModel(replacement.id);
+  },[paused,preferredModel,onChangeModel,activeModel.mediaType]);
 
   const handleModeSelect = (nextMode: AgentMode) => {
     onChangeAgentMode(nextMode);

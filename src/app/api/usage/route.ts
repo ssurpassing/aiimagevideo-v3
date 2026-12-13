@@ -1,0 +1,29 @@
+import { z } from 'zod';
+import { getCurrentUser } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { record } from '@/lib/ops/events';
+
+const body = z.object({
+  visitor: z.string().uuid(),
+  kind: z.enum(['view', 'active', 'download', 'remix', 'direct', 'plan', 'notFound']),
+  subject: z
+    .string()
+    .max(140)
+    .regex(/^[a-zA-Z0-9_./-]*$/),
+  ref: z
+    .string()
+    .max(120)
+    .regex(/^[a-zA-Z0-9.-]*$/),
+  mobile: z.boolean(),
+});
+
+export async function POST(req: Request) {
+  const result = body.safeParse(await req.json().catch(() => null));
+  if (!result.success) return new Response(null, { status: 400 });
+  const { visitor, kind, subject, ref, mobile } = result.data;
+  if (!checkRateLimit('visit:' + visitor, { maxRequests: 45, windowMs: 60000 }).allowed)
+    return new Response(null, { status: 429 });
+  const user = await getCurrentUser();
+  await record(kind, subject, user?.id, { visitor, ref, mobile });
+  return new Response(null, { status: 204 });
+}

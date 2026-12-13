@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { checkAdminAccess, maskSecret } from '@/lib/auth/admin-guard';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { config } from '@/lib/db/schema';
@@ -187,5 +188,6 @@ export async function POST(req: Request) {
   }
 
   await getRuntimeConfigs(true);
+  await record('audit', 'settings:' + req.method, access.user?.id, {target: 'config', updatedCount});
   return Response.json({ ok: true, updatedCount });
 }

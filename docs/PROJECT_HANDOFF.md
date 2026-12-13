@@ -139,3 +139,10 @@ npm run build
 - Pending V3 images reach their final upstream check after 30 minutes, videos after 120 minutes. A failed settlement restores the original debit buckets without changing their expiry. Check the billing review lists (up to 50 rows per category) and Stripe delivery status before manual corrections.
 - Daily harvest uses the GitHub Actions secret `CRON_SECRET` and optional repository variable `V3_APP_URL`. It defaults to staging. Use a single scheduler per deployment.
 - With both products online verify shared paths such as `/models`, asset URLs and APIs against the intended route owners before changing any public routing. Check the generated fallback list in `.next/routes-manifest.json`.
+
+## V3 管理与监控
+
+- 入口 `/admin`。旧概览移到 `/admin/snapshot`。运营窗口按 UTC+8，对照上个等长时段，默认排除管理员和标记的测试账号。队列导出仅当前页。在线按最近 5 分钟有活动的登录用户统计。漏斗按标签页内的访问标识串联，跨设备会漏计，功能使用后的付款为关联指标。
+- `V3_MAINTENANCE=1` 开启 5 分钟采样。数据库首次使用自动创建 v3_ops_event 和 v3_ops_control。普通事件保留 210 天，审计、告警、恢复和日报单独保留。监控含内部流量，资源连续两次超标才告警。Kie 余额约每 10 分钟读取，R2 每小时只读盘点，超过 100 页显示部分数据。视频清理由独立任务执行。GitHub Actions V3 availability 每小时计划四次检查预发布首页和 /api/health。
+- 每日按北京时间汇总昨天数据。默认不会自动调用付费模型。可在应用私有环境变量配置 OPS_DAILY_AI_LOCALE 为 zh、en、ja、ko、es 或 fr。手动分析也使用模型。OPS_TELEGRAM_TOKEN 与 OPS_TELEGRAM_CHAT_ID 同时配置后才向外发送异常与恢复。Search Console 只读 OAuth 需要 OPS_GSC_SITE、OPS_GSC_CLIENT_ID、OPS_GSC_CLIENT_SECRET 和 OPS_GSC_REFRESH_TOKEN，展示截至三天前的 28 天内前 25 个页面。
+- 成本按成功任务积分与模型目录比例、聊天估算、手工月成本和费率计算。月成本按 30 天折算。续费优先使用账单实收，缺失时用订阅价格估计。未扣 Stripe 实际退款、争议和税费。模型同步只查询已有任务，不创建新任务。人工核对告警后再操作。

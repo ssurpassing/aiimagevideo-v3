@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import crypto from 'crypto';
 import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
@@ -148,6 +149,7 @@ export async function POST(req: Request) {
 
   invalidateSwrPrefix('kb:');
   invalidateSwrPrefix('admin:');
+  await record('audit', 'playbooks:' + req.method, access.user?.id, {target: id});
   return Response.json({ ok: true, id, slug });
 }
 
@@ -205,6 +207,7 @@ export async function PATCH(req: Request) {
 
   invalidateSwrPrefix('kb:');
   invalidateSwrPrefix('admin:');
+  await record('audit', 'playbooks:' + req.method, access.user?.id, {target: body.id});
   return Response.json({ ok: true });
 }
 
@@ -224,5 +227,6 @@ export async function DELETE(req: Request) {
   await db.delete(v3KbPlaybook).where(eq(v3KbPlaybook.id, id));
   invalidateSwrPrefix('kb:');
   invalidateSwrPrefix('admin:');
+  await record('audit', 'playbooks:' + req.method, access.user?.id, {target: id});
   return Response.json({ ok: true });
 }

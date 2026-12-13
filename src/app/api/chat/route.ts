@@ -20,7 +20,7 @@ import {
   normalizeMediaParams,
 } from '@/lib/ai/model-catalog';
 import { submitMediaTask } from '@/lib/ai/media-engine';
-import { getDb } from '@/lib/db';
+import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { v3CreativeMessage, v3CreativeSession } from '@/lib/db/schema';
 import { getPlaybookBySlug, searchPlaybooksForRag } from '@/lib/kb/search';
 import {
@@ -330,7 +330,17 @@ export async function POST(req: Request) {
     }
 
     const sessionId = body.sessionId || `board_${crypto.randomBytes(6).toString('hex')}`;
-    const preferredModel = getModelDefinition(body.preferredModel).id;
+    const configPolicy = await getRuntimeConfigs();
+    const enabled = (m: ReturnType<typeof getModelDefinition>) => configPolicy['ops_pause_'+m.id]!=='1';
+    const available = (id?: string) => {
+      const model=getModelDefinition(id);
+      if (enabled(model)) return model;
+      const replacement=listModelsByType(model.mediaType).filter(m=>enabled(m)&&m.supportsTextToMedia&&m.defaultCredits<110)
+        .sort((a,b)=>a.defaultCredits-b.defaultCredits)[0];
+      if (!replacement) throw new Error('Model unavailable');
+      return replacement;
+    };
+    const preferredModel = available(body.preferredModel).id;
     const preferredAspectRatio =
       typeof body.preferredAspectRatio === 'string' && body.preferredAspectRatio !== 'Auto'
         ? body.preferredAspectRatio
@@ -353,13 +363,14 @@ export async function POST(req: Request) {
     const lastUserText = extractLastUserText(messages);
 
     const userDefaultImage = body.userDefaultModels?.imageModel
-      ? getModelDefinition(body.userDefaultModels.imageModel).id
+      ? available(body.userDefaultModels.imageModel).id
       : 'nano-banana-3';
     const userDefaultVideo = body.userDefaultModels?.videoModel
-      ? getModelDefinition(body.userDefaultModels.videoModel).id
+      ? available(body.userDefaultModels.videoModel).id
       : 'veo-3-1';
 
-    let contextBlock = `\n\n## Active Workspace Defaults\n- Preferred Active Model: ${preferredModel} (${getModelDefinition(preferredModel).mediaType})\n- User Saved Default Image Model: ${userDefaultImage}\n- User Saved Default Video Model: ${userDefaultVideo}\n- Preferred Output Modality: ${agentMode}\n- UI Locale: ${body.locale || 'en'}`;
+    const promoted = listModelsByType('all').filter(m=>enabled(m)&&m.defaultCredits<110&&configPolicy['ops_feature_'+m.id]==='1');
+    let contextBlock = `\n\n## Active Workspace Defaults\n- Optional featured models (respect user choices first): ${promoted.map(m=>m.id).join(", ")}\n- Unavailable models: ${listModelsByType("all").filter(m=>!enabled(m)).map(m=>m.id).join(", ")}\n- Preferred Active Model: ${preferredModel} (${getModelDefinition(preferredModel).mediaType})\n- User Saved Default Image Model: ${userDefaultImage}\n- User Saved Default Video Model: ${userDefaultVideo}\n- Preferred Output Modality: ${agentMode}\n- UI Locale: ${body.locale || 'en'}`;
 
     if (preferredAspectRatio) {
       contextBlock += `\n- Preferred Aspect Ratio: ${preferredAspectRatio} (use this aspect ratio for generated Concept Cards unless a specific card requires otherwise)`;
@@ -525,7 +536,7 @@ export async function POST(req: Request) {
         }),
         execute: async ({ mediaType, keyword }) => {
           toolCallsCount++;
-          let list = listModelsByType(mediaType || 'all');
+          let list = listModelsByType(mediaType || 'all').filter(enabled);
           if (keyword?.trim()) {
             const kw = keyword.toLowerCase();
             const filtered = list.filter(
@@ -594,7 +605,7 @@ export async function POST(req: Request) {
         execute: async (boardInput) => {
           toolCallsCount++;
           const enrichedCards = boardInput.conceptCards.map((c, idx) => {
-            const norm = normalizeMediaParams(c.model, {
+            const norm = normalizeMediaParams(available(c.model).id, {
               aspectRatio: c.aspectRatio,
               resolution: c.resolution,
               durationSec: c.durationSec,

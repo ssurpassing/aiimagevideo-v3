@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from './UsageEvents';
 import { studioText } from '@/lib/i18n/ui-extra';
 
 import { CardPoller, type CardRenderState } from './CardPoller';
@@ -9,6 +10,7 @@ import {
   readBoardSnapshots, writeBoardSnapshot, deleteBoardSnapshot,
   readEmptyDraft, writeEmptyDraft,
 } from '@/lib/studio/board-drafts';
+import { useModelPolicy } from '@/lib/studio/use-model-policy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useChat } from '@ai-sdk/react';
@@ -347,6 +349,7 @@ export function VisualAgentBoard({
   initialWorkflowMode?: WorkflowMode;
 }) {
   const { locale, t } = useLocale();
+  const { paused } = useModelPolicy();
   const isZh = locale === 'zh';
   const starters = VISUAL_MISSIONS.map((m, i) => {
     const translated = !isZh && locale !== 'en';
@@ -542,12 +545,12 @@ export function VisualAgentBoard({
   );
 
   const imageModels = useMemo(
-    () => MODEL_CATALOG.filter((m) => m.mediaType === 'image'),
-    []
+    () => MODEL_CATALOG.filter(m => m.mediaType === 'image' && !paused.includes(m.id)),
+    [paused]
   );
   const videoModels = useMemo(
-    () => MODEL_CATALOG.filter((m) => m.mediaType === 'video'),
-    []
+    () => MODEL_CATALOG.filter(m => m.mediaType === 'video' && !paused.includes(m.id)),
+    [paused]
   );
 
   const autoLaunchedRef = useRef(false);
@@ -887,6 +890,7 @@ export function VisualAgentBoard({
     setGlobalNotice('');
     setCanvasTab('concepts');
 
+    track(effectiveMode === 'direct' ? 'direct' : 'plan');
     // Direct Generate Mode: skip multi-card planning & immediately dispatch real render!
     if (effectiveMode === 'direct') {
       const activeDef = getModelDefinition(preferredModel);

@@ -1,3 +1,4 @@
+import {record} from '@/lib/ops/events';
 import crypto from 'crypto';
 import { generateText } from 'ai';
 import { desc, sql } from 'drizzle-orm';
@@ -29,11 +30,12 @@ export async function POST(req: Request) {
 
   const reportType = body.reportType || 'growth';
   const locale = body.locale || 'zh';
+  await record('audit','analysis',access.user?.id);
   const startedAt = Date.now();
   const db = getDb();
 
   // Lightweight 4-query telemetry snapshot (extracts only short text previews inside Postgres!)
-  const [kpiRes, recentEvents, recentSubs, recentSessionsAndPrompts] = await Promise.all([
+  const [kpiRes, recentEvents, recentSubs, recentSessions] = await Promise.all([
     db.execute(sql`
       SELECT
         (SELECT count(*)::int FROM "user") AS total_users,
@@ -52,13 +54,8 @@ export async function POST(req: Request) {
     db.select().from(subscription).orderBy(desc(subscription.createdAt)).limit(8),
     db.execute(sql`
       SELECT
-        s.title,
-        s.vertical,
-        s.playbook_slug,
-        (SELECT left(p->>'text', 160)
-         FROM v3_creative_message m, jsonb_array_elements(m.parts_json) p
-         WHERE m.session_id = s.id AND m.role = 'user' AND p->>'type' = 'text'
-         ORDER BY m.created_at DESC LIMIT 1) AS user_intent
+        s.vertical, s.playbook_slug,
+        (SELECT count(*) FROM v3_creative_message m WHERE m.session_id=s.id) message_count
       FROM v3_creative_session s
       ORDER BY s.updated_at DESC
       LIMIT 12
@@ -79,9 +76,9 @@ export async function POST(req: Request) {
       level: e.level,
       source: e.source,
       latencyMs: e.latencyMs,
-      message: e.message.slice(0, 120),
+
     })),
-    recentSessions: Array.from(recentSessionsAndPrompts),
+    recentSessions: Array.from(recentSessions),
   };
 
   const focusPrompts: Record<string, string> = {
