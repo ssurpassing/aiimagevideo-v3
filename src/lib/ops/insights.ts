@@ -61,3 +61,12 @@ export async function insights() {
 
 export const analystRules =
   'Use only supplied aggregates. Segments are mutually exclusive creators who chatted or attempted creation in the rolling 30 days ending now, excluding admins and test accounts. segChat means no task, segPending means attempted but no completion, segMixed completed both media types. repeat means completed on 2+ distinct days. buyers have a recorded payment or current subscription. Intents are approximate keyword counts of message parts, users may overlap. Do not infer demographics, LTV, churn, causality or quote conversations. Separate this window from yesterday and all-time KPIs. Give evidence with denominator, limitations for small samples, and up to three prioritized actions with an owner role, success metric and review time. Do not claim you executed actions.';
+
+export function reportOptions(provider: string, model: string) {
+  return {
+    maxOutputTokens: 4096,
+    ...(provider === 'openai-compatible' && /^deepseek-v4/i.test(model)
+      ? { providerOptions: { 'openai-compatible': { thinking: { type: 'disabled' } } } }
+      : {}),
+  };
+}

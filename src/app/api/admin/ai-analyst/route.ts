@@ -1,4 +1,4 @@
-import { insights, analystRules } from '@/lib/ops/insights';
+import { insights, analystRules, reportOptions } from '@/lib/ops/insights';
 import { adminLocale } from '@/lib/i18n/locale';
 import { ensureOps, record } from '@/lib/ops/events';
 import crypto from 'crypto';
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
       model,
       system: `You are the Chief Operating & Growth Intelligence Analyst for AIImageVideo V3 (AI Visual & Video Creative Director SaaS). Ground every insight strictly in the live JSON telemetry snapshot. Never invent metrics. ${analystRules} ${langInstruction}`,
       prompt: `## Objective\n${directive}\n\n## Live Telemetry Snapshot\n\`\`\`json\n${JSON.stringify(snapshot)}\n\`\`\``,
-      maxOutputTokens: 1200,
+      ...reportOptions(providerType, modelId),
       abortSignal: AbortSignal.timeout(45_000),
     });
 
@@ -121,10 +121,11 @@ export async function POST(req: Request) {
       reasoningTokens: res.usage?.reasoningTokens ?? 0,
       totalTokens,
       latencyMs: Date.now() - startedAt,
-      status: 'ok',
+      status: res.text.trim() ? 'ok' : 'error',
       userId: access.user?.id || null,
     });
 
+    if (!res.text.trim()) throw new Error('No report text returned');
     const titleMap: Record<string, string> = {
       health: locale === 'zh' ? '系统健康与异常根因诊断报告' : 'System Health & Anomaly Audit',
       tokens: locale === 'zh' ? 'LLM Token 消耗与成本优化报告' : 'LLM Token & Cost Optimization Audit',
