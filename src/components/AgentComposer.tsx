@@ -305,12 +305,12 @@ export function AgentComposer({
     <div className="w-full">
       {/* Hero Dual-Mode Switcher: Direct Generate vs AI Creative Plan */}
       {!isSidebar && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="inline-flex items-center gap-1 rounded-2xl border border-[#E2DFD5] bg-white p-1 shadow-2xs">
+        <div className="mb-3 flex flex-col gap-2 px-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-1">
+          <div className="grid w-full grid-cols-2 items-center gap-1 rounded-2xl border border-[#E2DFD5] bg-white p-1 shadow-2xs sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => onChangeWorkflowMode('direct')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition sm:min-h-0 sm:px-3.5 ${
                 workflowMode === 'direct'
                   ? 'bg-[#141413] text-[#FACC15] shadow-2xs'
                   : 'text-[#5C584F] hover:bg-[#FAF9F5] hover:text-[#141413]'
@@ -322,7 +322,7 @@ export function AgentComposer({
             <button
               type="button"
               onClick={() => onChangeWorkflowMode('plan')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition sm:min-h-0 sm:px-3.5 ${
                 workflowMode === 'plan'
                   ? 'bg-[#141413] text-[#FACC15] shadow-2xs'
                   : 'text-[#5C584F] hover:bg-[#FAF9F5] hover:text-[#141413]'
@@ -570,22 +570,26 @@ export function AgentComposer({
             }
             className={`w-full resize-none bg-transparent text-[#141413] placeholder:text-[#8E897E] focus:outline-none ${
               variant === 'hero'
-                ? 'min-h-[68px] text-[15px] leading-relaxed'
+                ? 'min-h-[68px] text-base leading-relaxed sm:text-[15px]'
                 : isSidebar
-                  ? 'min-h-[42px] text-[13px] leading-relaxed'
-                  : 'min-h-[44px] text-sm leading-relaxed'
+                  ? 'min-h-[42px] text-base leading-relaxed sm:text-[13px]'
+                  : 'min-h-[44px] text-base leading-relaxed sm:text-sm'
             }`}
           />
         </div>
 
-        {/* Tier 2: Crisp Studio Control Bar */}
+        {/* Tier 2: Crisp Studio Control Bar (mobile-first two-layer stack in Hero, compact bar in Sidebar) */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-1.5 border-t border-[#F1EFE8] ${
-            variant === 'hero' ? 'px-4 py-2.5' : isSidebar ? 'px-2.5 py-2' : 'px-3 py-2'
+          className={`flex gap-2 border-t border-[#F1EFE8] ${
+            variant === 'hero'
+              ? 'flex-col px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-1.5 sm:px-4 sm:py-2.5'
+              : isSidebar
+                ? 'flex-wrap items-center justify-between gap-1.5 px-2.5 py-2'
+                : 'flex-col px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-1.5 sm:py-2'
           }`}
         >
           {/* Left Controls: Attach + Mode Pills + Searchable Model Picker + Ratio */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className={`flex flex-wrap items-center gap-1.5 ${variant === 'hero' ? 'w-full sm:w-auto' : ''}`}>
             {/* Attach Reference Photo */}
             <button
               type="button"
@@ -594,8 +598,8 @@ export function AgentComposer({
               title={
                 studioText(locale, 'attach')
               }
-              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] text-[11.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-white hover:text-[#141413] disabled:opacity-50 ${
-                isSidebar ? 'w-8 px-0' : 'px-2.5'
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] text-[11.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-white hover:text-[#141413] disabled:opacity-50 sm:h-8 ${
+                isSidebar ? 'w-9 px-0 sm:w-8' : 'px-2.5'
               }`}
             >
               {uploading ? (
@@ -610,7 +614,7 @@ export function AgentComposer({
 
             {/* Agent Mode Segmented Control (inline in hero/dock; top micro-strip in sidebar) */}
             {!isSidebar && (
-              <div className="inline-flex items-center rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5">
+              <div className="inline-flex h-9 items-center rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5 sm:h-8">
                 {modes.map((m) => {
                   const Icon = m.icon;
                   const active = agentMode === m.id;
@@ -619,7 +623,7 @@ export function AgentComposer({
                       key={m.id}
                       type="button"
                       onClick={() => handleModeSelect(m.id)}
-                      className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                      className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition sm:h-7 sm:px-2 ${
                         active
                           ? 'bg-[#141413] text-[#FACC15] shadow-2xs'
                           : 'text-[#5C584F] hover:text-[#141413]'
@@ -633,38 +637,58 @@ export function AgentComposer({
               </div>
             )}
 
-            {/* Searchable Dynamic Model Studio Popover Picker */}
-            <div ref={modelPopoverRef} className="relative">
+            {/* Searchable Dynamic Model Studio Popover Picker (Bottom Sheet on mobile) */}
+            <div ref={modelPopoverRef} className={`relative ${variant === 'hero' ? 'min-w-0 flex-1 sm:flex-initial' : ''}`}>
               <button
                 type="button"
                 onClick={() => {
                   setModelOpen((v) => !v);
                   setRatioOpen(false);
                 }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 text-[11px] font-semibold text-[#141413] transition hover:border-[#141413] hover:bg-white ${
-                  isSidebar ? 'max-w-[155px]' : 'max-w-[220px]'
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 text-[11.5px] font-semibold text-[#141413] transition hover:border-[#141413] hover:bg-white sm:h-8 sm:text-[11px] ${
+                  isSidebar ? 'max-w-[155px]' : 'w-full justify-between sm:w-auto sm:max-w-[220px]'
                 }`}
               >
-                {activeModel.mediaType === 'video' ? (
-                  <Film className="h-3.5 w-3.5 shrink-0 text-[#CA8A04]" />
-                ) : (
-                  <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[#CA8A04]" />
-                )}
-                <span className="truncate">{activeModel.name}</span>
-                {!isSidebar && (
-                  <span className="shrink-0 rounded bg-[#FEF9E7] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#9A6700]">
-                    {directCredits}cr
-                  </span>
-                )}
-                <ChevronDown className="h-3 w-3 shrink-0 text-[#7A756A]" />
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {activeModel.mediaType === 'video' ? (
+                    <Film className="h-3.5 w-3.5 shrink-0 text-[#CA8A04]" />
+                  ) : (
+                    <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[#CA8A04]" />
+                  )}
+                  <span className="truncate">{activeModel.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {!isSidebar && (
+                    <span className="shrink-0 rounded bg-[#FEF9E7] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#9A6700]">
+                      {directCredits}cr
+                    </span>
+                  )}
+                  <ChevronDown className="h-3 w-3 shrink-0 text-[#7A756A]" />
+                </span>
               </button>
 
               {modelOpen && (
-                <div
-                  className={`absolute left-0 z-50 overflow-hidden rounded-2xl border border-[#DFDCD2] bg-white shadow-2xl ${
-                    isSidebar ? 'w-[320px] -left-9' : 'w-[340px] sm:w-[410px]'
-                  } ${popoverPositionClass}`}
-                >
+                <>
+                  <div
+                    onClick={() => setModelOpen(false)}
+                    className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px] sm:hidden"
+                  />
+                  <div
+                    className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[78dvh] flex-col overflow-hidden rounded-t-3xl border-t border-[#DFDCD2] bg-white pb-safe shadow-2xl sm:absolute sm:inset-auto sm:left-0 sm:block sm:max-h-none sm:rounded-2xl sm:border sm:pb-0 ${
+                      isSidebar ? 'sm:w-[320px] sm:-left-9' : 'sm:w-[410px]'
+                    } ${variant === 'hero' ? 'sm:top-full sm:mt-2' : 'sm:bottom-full sm:mb-2'}`}
+                  >
+                    <div className="flex items-center justify-between border-b border-[#EFECE4] bg-[#FAF9F5] px-4 py-2.5 sm:hidden">
+                      <span className="text-xs font-bold text-[#141413]">{activeModel.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setModelOpen(false)}
+                        className="rounded-lg p-1 text-[#7A756A] hover:bg-[#EFECE4]"
+                        aria-label="Close model picker"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                   {/* Search + Dynamic Category Tabs */}
                   <div className="border-b border-[#EFECE4] bg-[#FAF9F5] p-2.5">
                     <div className="relative">
@@ -726,7 +750,7 @@ export function AgentComposer({
                   </div>
 
                   {/* Scrollable Model Cards */}
-                  <div className="max-h-72 overflow-y-auto p-1.5">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:max-h-72">
                     {filteredModels.length === 0 ? (
                       <div className="py-8 text-center text-xs text-[#8E897E]">
                         {ui.noModels}
@@ -882,14 +906,15 @@ export function AgentComposer({
                       })
                     )}
                   </div>
-                </div>
+                  </div>
+                </>
               )}
             </div>
 
             {/* Dynamic Model-Constrained Aspect Ratio Selector Pill */}
             <div
               ref={ratioPopoverRef}
-              className={`relative ${isSidebar ? 'block' : 'hidden md:block'}`}
+              className="relative block"
             >
               <button
                 type="button"
@@ -897,7 +922,7 @@ export function AgentComposer({
                   setRatioOpen((v) => !v);
                   setModelOpen(false);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2 font-mono text-[11px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:bg-white hover:text-[#141413]"
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 font-mono text-[11px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:bg-white hover:text-[#141413] sm:h-8 sm:px-2"
               >
                 <Ratio className="h-3 w-3 text-[#7A756A]" />
                 <span>{preferredRatio}</span>
@@ -906,7 +931,7 @@ export function AgentComposer({
 
               {ratioOpen && (
                 <div
-                  className={`absolute left-0 z-50 w-36 rounded-2xl border border-[#DFDCD2] bg-white p-1.5 shadow-xl ${popoverPositionClass}`}
+                  className={`absolute right-0 z-50 w-36 rounded-2xl border border-[#DFDCD2] bg-white p-1.5 shadow-xl sm:left-0 sm:right-auto ${popoverPositionClass}`}
                 >
                   {availableRatios.map((r) => (
                     <button
@@ -932,7 +957,7 @@ export function AgentComposer({
           </div>
 
           {/* Right Controls: Keyboard Hint + Submit / Stop Button */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className={`flex shrink-0 items-center gap-2.5 ${variant === 'hero' ? 'w-full sm:w-auto' : ''}`}>
             {!isSidebar && (
               <span className="hidden font-mono text-[10px] text-[#9A9486] xl:inline">
                 {ui.sendHint}
@@ -943,7 +968,9 @@ export function AgentComposer({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700 ${
+                  variant === 'hero' ? 'h-10 w-full sm:h-8 sm:w-auto' : 'h-9 sm:h-8'
+                }`}
               >
                 <Square className="h-3 w-3 fill-current" />
                 <span>{ui.stopBtn}</span>
@@ -952,7 +979,9 @@ export function AgentComposer({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#CA8A04] bg-[#FEFCE8] px-3.5 text-xs font-bold text-[#9A6700] transition hover:bg-[#FEF08A]"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#CA8A04] bg-[#FEFCE8] px-3.5 text-xs font-bold text-[#9A6700] transition hover:bg-[#FEF08A] ${
+                  variant === 'hero' ? 'h-10 w-full sm:h-8 sm:w-auto' : 'h-9 sm:h-8'
+                }`}
               >
                 <ImagePlus className="h-3.5 w-3.5" />
                 <span>{v3s.uploadRefFirst}</span>
@@ -972,8 +1001,12 @@ export function AgentComposer({
                   )
                 }
                 disabled={!value.trim() && !canSubmitUtilityNoPrompt}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#141413] text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-35 ${
-                  isSidebar ? 'px-3' : 'px-4'
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#141413] text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-35 ${
+                  variant === 'hero'
+                    ? 'h-10 w-full px-4 sm:h-8 sm:w-auto'
+                    : isSidebar
+                      ? 'h-9 px-3 sm:h-8'
+                      : 'h-10 w-full px-4 sm:h-8 sm:w-auto'
                 }`}
               >
                 {workflowMode === 'direct' && !chatTurn && !requiresRefPhoto ? (
@@ -1004,7 +1037,7 @@ export function AgentComposer({
               key={qt.label}
               type="button"
               onClick={qt.action}
-              className="rounded-full border border-[#E2DFD5] bg-white/90 px-3 py-1 text-[11.5px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:bg-white hover:text-[#141413]"
+              className="inline-flex min-h-[36px] items-center rounded-full border border-[#E2DFD5] bg-white/90 px-3.5 py-1.5 text-[11.5px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:bg-white hover:text-[#141413]"
             >
               {qt.label}
             </button>

@@ -135,7 +135,7 @@ export default function PricingPage() {
               <button
                 type="button"
                 onClick={() => setBillingCycle('month')}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                className={`min-h-[38px] rounded-xl px-4 py-2 text-xs font-bold transition ${
                   billingCycle === 'month'
                     ? 'bg-[#141413] text-[#FACC15] shadow-xs'
                     : 'text-[#5C584F] hover:text-[#141413]'
@@ -146,7 +146,7 @@ export default function PricingPage() {
               <button
                 type="button"
                 onClick={() => setBillingCycle('year')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
                   billingCycle === 'year'
                     ? 'bg-[#141413] text-[#FACC15] shadow-xs'
                     : 'text-[#5C584F] hover:text-[#141413]'
@@ -414,14 +414,14 @@ export default function PricingPage() {
             </h3>
             <p className="mt-0.5 text-xs text-[#666259]">{v3.costRefSub}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {COST_REF_ITEMS.map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] px-3 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] px-3.5 py-3 sm:px-3 sm:py-2.5"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#141413]">
+                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#141413] sm:text-xs">
                     {item.type === 'stitch' ? (
                       <Scissors className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                     ) : item.type === 'video' ? (
@@ -431,10 +431,10 @@ export default function PricingPage() {
                     )}
                     <span className="truncate">{item.name}</span>
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-[#7A756A]">{item.spec}</div>
+                  <div className="mt-0.5 font-mono text-[11px] text-[#7A756A] sm:text-[10px]">{item.spec}</div>
                 </div>
                 <span
-                  className={`shrink-0 rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11.5px] font-bold sm:px-2 sm:py-0.5 sm:text-[11px] ${
                     item.credits === 0
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-[#FEF9E7] text-[#9A6700]'
@@ -449,7 +449,10 @@ export default function PricingPage() {
 
         <p className="mt-8 text-center text-xs text-[#7A756A]">
           {tx.alreadySubscribed}{' '}
-          <Link href="/settings/billing" className="font-semibold text-[#141413] underline">
+          <Link
+            href="/settings/billing"
+            className="inline-flex min-h-[36px] items-center font-semibold text-[#141413] underline"
+          >
             {tx.viewBilling}
           </Link>
         </p>

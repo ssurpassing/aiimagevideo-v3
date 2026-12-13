@@ -356,8 +356,8 @@ export function AssetsLibraryClient({
       </div>
 
       {/* Filter Bar + Search */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E3DA] bg-white p-2.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="mt-6 flex flex-col gap-2.5 rounded-2xl border border-[#E6E3DA] bg-white p-2.5 shadow-2xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
           {(
             [
               { id: 'all', label: a.tabs.all, count: counts.all },
@@ -375,7 +375,7 @@ export function AssetsLibraryClient({
                 setSelectMode(false);
                 setSelectedIds(new Set());
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 tab === t.id
                   ? 'bg-[#141413] text-[#FACC15]'
                   : 'text-[#5C584F] hover:bg-[#FAF9F5] hover:text-[#141413]'
@@ -402,7 +402,7 @@ export function AssetsLibraryClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={a.searchPlaceholder}
-              className="w-full rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-xs text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] py-1.5 pl-8 pr-3 text-base text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none sm:h-auto sm:text-xs"
             />
           </div>
         )}

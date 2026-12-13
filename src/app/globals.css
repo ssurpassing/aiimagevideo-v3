@@ -7,10 +7,15 @@
 }
 
 @layer base {
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #F9F8F4;
     color: #141413;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, .font-display {
@@ -19,6 +24,28 @@
 
   code, pre, .font-mono {
     font-family: var(--font-mono);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body.studio-active-board .mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  body.has-mobile-tabbar:not(.studio-active-board) {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

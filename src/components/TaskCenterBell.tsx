@@ -128,7 +128,7 @@ export function TaskCenterBell({ authenticated }: { authenticated: boolean }) {
         }}
         aria-label={s2.tasks.title}
         title={s2.tasks.title}
-        className={`relative inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
+        className={`relative inline-flex h-9 items-center gap-1 rounded-xl border px-2 text-xs font-semibold transition sm:h-8 sm:gap-1.5 sm:px-2.5 ${
           activeCount > 0
             ? 'border-[#CA8A04] bg-[#FEFCE8] text-[#9A6700]'
             : 'border-[#E7E4DC] bg-white text-[#141413] hover:border-[#141413]'
@@ -145,7 +145,7 @@ export function TaskCenterBell({ authenticated }: { authenticated: boolean }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1.5 w-80 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white shadow-2xl sm:w-96">
+        <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:top-auto sm:mt-1.5 sm:w-96">
           <div className="flex items-center justify-between border-b border-[#EFECE4] bg-[#FAF9F5] px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#141413]">{s2.tasks.title}</span>

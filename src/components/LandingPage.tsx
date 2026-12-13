@@ -248,49 +248,49 @@ export function LandingPage({
           <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
             <Link
               href="/playbooks"
-              className="group mb-6 inline-flex items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3D3A33] shadow-xs transition hover:border-[#141413]"
+              className="group mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#3D3A33] shadow-xs transition hover:border-[#141413] sm:mb-6 sm:text-xs"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span>
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className="text-balance">
                 {t.landing.eyebrowPrefix} {totalPlaybooksCount} {t.landing.eyebrowSuffix}
               </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#CA8A04] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#CA8A04] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
 
-            <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[#141413] sm:text-5xl lg:text-[58px]">
+            <h1 className="text-balance font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-[#141413] sm:text-5xl sm:leading-[1.08] lg:text-[58px]">
               {t.landing.heroLine1}
               <br />
               {t.landing.heroLine2Pre}{' '}
               <span className="relative inline-block">
                 <span className="relative z-10">{t.landing.heroHighlight}</span>
-                <span className="absolute inset-x-0 bottom-1.5 -z-0 h-3 rounded-sm bg-[#FEF08A]" />
+                <span className="absolute inset-x-0 bottom-1 -z-0 h-2.5 rounded-sm bg-[#FEF08A] sm:bottom-1.5 sm:h-3" />
               </span>
               {t.landing.heroLine2Post ? ` ${t.landing.heroLine2Post}` : ''}
             </h1>
 
-            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#5C584F] sm:text-base">
+            <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-[#5C584F] sm:mt-5 sm:text-base">
               {t.landing.heroSub}
             </p>
 
             {/* Interactive Hero Studio Launcher */}
             <form
               onSubmit={handleSubmit}
-              className="mt-8 w-full max-w-3xl rounded-2xl border-2 border-[#141413] bg-white p-2 shadow-[0_20px_50px_-24px_rgba(20,20,19,0.28)]"
+              className="mt-7 w-full max-w-3xl rounded-2xl border-2 border-[#141413] bg-white p-2 shadow-[0_20px_50px_-24px_rgba(20,20,19,0.28)] sm:mt-8"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="flex flex-1 items-center gap-2.5 px-3 py-1.5">
+                <div className="flex flex-1 items-center gap-2.5 px-3 py-2 sm:py-1.5">
                   <Sparkles className="h-4.5 w-4.5 shrink-0 text-[#CA8A04]" />
                   <input
                     value={heroMission}
                     onChange={(e) => setHeroMission(e.target.value)}
                     placeholder={t.landing.inputPlaceholder}
-                    className="w-full bg-transparent text-sm text-[#141413] placeholder:text-[#8E897E] focus:outline-none"
+                    className="w-full bg-transparent text-base text-[#141413] placeholder:text-[#8E897E] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={launching}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-75"
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#141413] px-5 text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-75 sm:h-auto sm:py-3"
                 >
                   {launching ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FACC15]" />
@@ -315,7 +315,7 @@ export function LandingPage({
                   onClick={() =>
                     launchMission(translated ? studioText(locale, `${quickKeys[i]}Task`) : isZh ? chip.missionZh : chip.missionEn)
                   }
-                  className="rounded-full border border-[#DFDCD2] bg-white/90 px-3 py-1 text-[11.5px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:text-[#141413]"
+                  className="inline-flex min-h-[36px] items-center rounded-full border border-[#DFDCD2] bg-white/90 px-3.5 py-1.5 text-[11.5px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:text-[#141413]"
                 >
                   {translated ? studioText(locale, `${quickKeys[i]}Title`) : isZh ? chip.labelZh : chip.labelEn}
                 </button>
@@ -341,7 +341,7 @@ export function LandingPage({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-1">
+              <div className="no-scrollbar flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-1 sm:flex-wrap">
                 {HERO_CASES.map((c) => {
                   const active = c.id === activeCase.id;
                   return (
@@ -349,7 +349,7 @@ export function LandingPage({
                       key={c.id}
                       type="button"
                       onClick={() => setActiveCaseId(c.id)}
-                      className={`rounded-lg px-3 py-1 text-[11.5px] font-semibold transition ${
+                      className={`inline-flex min-h-[34px] shrink-0 whitespace-nowrap items-center rounded-lg px-3 py-1.5 text-[11.5px] font-semibold transition sm:min-h-0 sm:py-1 ${
                         active
                           ? 'bg-[#141413] text-[#FACC15]'
                           : 'text-[#5C584F] hover:text-[#141413]'
@@ -470,7 +470,7 @@ export function LandingPage({
                   </div>
                   <Link
                     href={`/studio?playbook=${encodeURIComponent(activeCase.slug)}`}
-                    className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-[#141413]"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-[#141413]"
                   >
                     {studioText(locale, 'remixStudio')}
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -554,7 +554,7 @@ export function LandingPage({
               </h2>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="no-scrollbar -mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
               {VERTICAL_FILTERS.map((v) => {
                 const active = activeVertical === v.id;
                 return (
@@ -562,7 +562,7 @@ export function LandingPage({
                     key={v.id}
                     type="button"
                     onClick={() => setActiveVertical(v.id)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                       active
                         ? 'border-[#141413] bg-[#141413] text-[#FACC15]'
                         : 'border-[#E7E4DC] bg-[#FAF9F5] text-[#4E4A42] hover:border-[#141413]'
@@ -628,18 +628,18 @@ export function LandingPage({
                       {pb.summary}
                     </p>
 
-                    <div className="mt-auto flex items-center justify-between border-t border-[#F1EFE8] pt-4 text-xs">
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#F1EFE8] pt-3.5 text-xs">
                       <Link
                         href={`/playbooks/${pb.slug}`}
-                        className="font-semibold text-[#5C584F] hover:text-[#141413]"
+                        className="inline-flex min-h-[36px] items-center rounded-lg px-2 py-1.5 font-semibold text-[#5C584F] hover:bg-[#FAF9F5] hover:text-[#141413]"
                       >
                         {exploreTx.readReport}
                       </Link>
                       <Link
                         href={`/studio?playbook=${encodeURIComponent(pb.slug)}`}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#141413] px-3 py-1.5 text-[11px] font-bold text-[#FACC15] hover:bg-[#2A2A26]"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[#141413] px-3.5 py-1.5 text-xs font-bold text-[#FACC15] hover:bg-[#2A2A26]"
                       >
-                        {exploreTx.remixNow}
+                        {exploreTx.remixNow.replace(/\s*→\s*$/, '')}
                         <ArrowRight className="h-3 w-3" />
                       </Link>
                     </div>

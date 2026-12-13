@@ -1642,10 +1642,19 @@ export function VisualAgentBoard({
     return st === 'idle' || st === 'failed';
   }).length;
 
+  // Hide the fixed mobile bottom tab bar while inside an active Studio chat/board so the composer gets full viewport height
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('studio-active-board', hasBoardActivity);
+    return () => {
+      document.body.classList.remove('studio-active-board');
+    };
+  }, [hasBoardActivity]);
+
   return (
     <div
       className={`relative flex flex-col bg-[#F7F6F1] ${
-        hasBoardActivity ? 'h-[calc(100vh-3.5rem)] overflow-hidden' : 'dot-grid min-h-[calc(100vh-3.5rem)]'
+        hasBoardActivity ? 'h-[calc(100dvh-3.5rem)] overflow-hidden' : 'dot-grid min-h-[calc(100dvh-3.5rem)]'
       }`}
     >
       {/* Hidden pollers for any in-flight card renders */}
@@ -1809,12 +1818,12 @@ export function VisualAgentBoard({
         /* ================= EMPTY LAUNCHER: CALM CENTERED ENTRY ================= */
         <>
           <div className="border-b border-[#E6E3DA]/80 bg-[#F7F6F1]/90 backdrop-blur-md">
-            <div className="mx-auto flex h-11 max-w-[1520px] items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="mx-auto flex h-12 max-w-[1520px] items-center justify-between gap-3 px-4 sm:h-11 sm:px-6">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setProjectsDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD5] bg-white px-2.5 py-1 text-xs font-semibold text-[#141413] hover:border-[#141413]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2DFD5] bg-white px-3 py-1.5 text-xs font-semibold text-[#141413] hover:border-[#141413] sm:min-h-0 sm:rounded-lg sm:px-2.5 sm:py-1"
                 >
                   <FolderKanban className="h-3.5 w-3.5 text-[#CA8A04]" />
                   {t.studio.boards} ({sessions.length})
@@ -1822,7 +1831,7 @@ export function VisualAgentBoard({
               </div>
               <Link
                 href="/playbooks"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD5] bg-white px-2.5 py-1 text-xs font-semibold text-[#4E4A42] hover:border-[#141413] hover:text-[#141413]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#E2DFD5] bg-white px-3 py-1.5 text-xs font-semibold text-[#4E4A42] hover:border-[#141413] hover:text-[#141413] sm:min-h-0 sm:rounded-lg sm:px-2.5 sm:py-1"
               >
                 <BookOpen className="h-3.5 w-3.5 text-[#CA8A04]" />
                 {t.studio.playbooks} ({totalPlaybooksCount})
@@ -1830,17 +1839,17 @@ export function VisualAgentBoard({
             </div>
           </div>
 
-          <main className="mx-auto w-full max-w-[1520px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-5xl space-y-8 py-2">
+          <main className="mx-auto w-full max-w-[1520px] flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+            <div className="mx-auto max-w-5xl space-y-7 py-1 sm:space-y-8 sm:py-2">
               <div className="text-center">
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#E6E3DA] bg-white px-3.5 py-1 text-xs font-semibold text-[#5C584F] shadow-2xs">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {t.studio.badge}
+                <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[#E6E3DA] bg-white px-3.5 py-1.5 text-[11.5px] font-semibold text-[#5C584F] shadow-2xs sm:py-1 sm:text-xs">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                  <span className="text-balance">{t.studio.badge}</span>
                 </div>
-                <h1 className="font-display text-3xl font-bold tracking-tight text-[#141413] sm:text-5xl">
+                <h1 className="text-balance font-display text-[26px] font-bold leading-tight tracking-tight text-[#141413] sm:text-5xl">
                   {t.studio.headline}
                 </h1>
-                <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#5C584F]">
+                <p className="mx-auto mt-2.5 max-w-2xl text-[13px] leading-relaxed text-[#5C584F] sm:mt-3 sm:text-sm">
                   {t.studio.sub}
                 </p>
               </div>
@@ -2006,7 +2015,7 @@ export function VisualAgentBoard({
 
               {/* 4 Visual Mission Starters */}
               <div>
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#666259]">
                     {t.studio.startersTitle}
                   </span>
@@ -2053,33 +2062,44 @@ export function VisualAgentBoard({
         /* ================= ACTIVE PLAN A: HUMAN-FIRST SPLIT-PANE STUDIO ================= */
         <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
           {/* Mobile View Switcher (< lg only) */}
-          <div className="flex items-center justify-between border-b border-[#E6E3DA] bg-white px-3 py-2 lg:hidden">
-            <div className="inline-flex rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5 text-xs font-bold">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E6E3DA] bg-white px-3 py-2 lg:hidden">
+            <div className="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setMobilePane('chat')}
-                className={`rounded-lg px-3 py-1.5 ${
-                  mobilePane === 'chat' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
-                }`}
+                onClick={() => setProjectsDrawerOpen(true)}
+                aria-label={t.studio.boards}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 text-xs font-bold text-[#141413]"
               >
-                {ui.mobileChat}
+                <FolderKanban className="h-3.5 w-3.5 text-[#CA8A04]" />
+                <span className="font-mono text-[11px]">{sessions.length}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setMobilePane('canvas')}
-                className={`rounded-lg px-3 py-1.5 ${
-                  mobilePane === 'canvas' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
-                }`}
-              >
-                {`${ui.mobileCanvas} (${board?.conceptCards?.length ?? 0})`}
-              </button>
+              <div className="inline-flex h-9 items-center rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setMobilePane('chat')}
+                  className={`h-8 rounded-lg px-3 transition ${
+                    mobilePane === 'chat' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
+                  }`}
+                >
+                  {ui.mobileChat}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobilePane('canvas')}
+                  className={`h-8 rounded-lg px-3 transition ${
+                    mobilePane === 'canvas' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
+                  }`}
+                >
+                  {`${ui.mobileCanvas} (${board?.conceptCards?.length ?? 0})`}
+                </button>
+              </div>
             </div>
             <button
               type="button"
               onClick={handleNewBoard}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#141413] px-2.5 py-1.5 text-[11px] font-bold text-white"
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#141413] px-3 text-[11.5px] font-bold text-white"
             >
-              <Plus className="h-3 w-3 text-[#FACC15]" />
+              <Plus className="h-3.5 w-3.5 text-[#FACC15]" />
               {t.studio.newBoard}
             </button>
           </div>
@@ -2338,7 +2358,7 @@ export function VisualAgentBoard({
             </div>
 
             {/* Docked Sidebar Composer (never overlaps the right canvas!) */}
-            <div className="shrink-0 border-t border-[#EFECE4] bg-white p-3">
+            <div className="shrink-0 border-t border-[#EFECE4] bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
               <AgentComposer
                 variant="sidebar"
                 value={commandInput}

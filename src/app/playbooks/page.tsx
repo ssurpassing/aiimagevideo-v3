@@ -85,16 +85,16 @@ export default async function PlaybooksPage({
             </div>
 
             <Link
-              href="/studio"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-semibold text-white hover:bg-[#2A2A26]"
+              href="/studio?new=1"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#141413] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2A2A26]"
             >
-              {tx.openStudio}
+              {tx.openStudio.replace(/\s*→\s*$/, '')}
               <ArrowRight className="h-3.5 w-3.5 text-[#FACC15]" />
             </Link>
           </div>
 
           {/* Search & Vertical Filter Bar */}
-          <form method="GET" action="/playbooks" className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <form method="GET" action="/playbooks" className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
             <div className="relative flex-1 max-w-lg">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A756A]" />
               <input
@@ -102,67 +102,71 @@ export default async function PlaybooksPage({
                 name="q"
                 defaultValue={q}
                 placeholder={tx.searchPlaceholder}
-                className="w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F5] py-2.5 pl-10 pr-4 text-xs text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F5] py-2 pl-10 pr-4 text-base text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none sm:text-xs"
               />
               {vertical !== 'all' && <input type="hidden" name="vertical" value={vertical} />}
               {media !== 'all' && <input type="hidden" name="media" value={media} />}
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-[#141413] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2A2A26]"
+              className="h-10 rounded-xl bg-[#141413] px-5 text-xs font-semibold text-white hover:bg-[#2A2A26]"
             >
               {tx.searchBtn}
             </button>
           </form>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {[
-              { id: 'all', label: tx.mediaAll },
-              { id: 'image', label: tx.mediaImage },
-              { id: 'video', label: tx.mediaVideo },
-            ].map((m) => {
-              const active = media === m.id;
-              const qs = new URLSearchParams();
-              if (q) qs.set('q', q);
-              if (vertical !== 'all') qs.set('vertical', vertical);
-              if (m.id !== 'all') qs.set('media', m.id);
-              const href = qs.toString() ? `/playbooks?${qs.toString()}` : '/playbooks';
-              return (
-                <Link
-                  key={m.id}
-                  href={href}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? 'border-[#141413] bg-[#FEF08A] text-[#141413]'
-                      : 'border-[#E7E4DC] bg-white text-[#4E4A42] hover:border-[#141413]'
-                  }`}
-                >
-                  {m.label}
-                </Link>
-              );
-            })}
+          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+            <div className="flex items-center gap-2">
+              {[
+                { id: 'all', label: tx.mediaAll },
+                { id: 'image', label: tx.mediaImage },
+                { id: 'video', label: tx.mediaVideo },
+              ].map((m) => {
+                const active = media === m.id;
+                const qs = new URLSearchParams();
+                if (q) qs.set('q', q);
+                if (vertical !== 'all') qs.set('vertical', vertical);
+                if (m.id !== 'all') qs.set('media', m.id);
+                const href = qs.toString() ? `/playbooks?${qs.toString()}` : '/playbooks';
+                return (
+                  <Link
+                    key={m.id}
+                    href={href}
+                    className={`inline-flex min-h-[36px] shrink-0 items-center rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'border-[#141413] bg-[#FEF08A] text-[#141413]'
+                        : 'border-[#E7E4DC] bg-white text-[#4E4A42] hover:border-[#141413]'
+                    }`}
+                  >
+                    {m.label}
+                  </Link>
+                );
+              })}
+            </div>
             <span className="mx-1 hidden h-4 w-px bg-[#DFDCD2] sm:inline-block" />
-            {VERTICALS.map((v) => {
-              const active = vertical === v.id;
-              const qs = new URLSearchParams();
-              if (q) qs.set('q', q);
-              if (v.id !== 'all') qs.set('vertical', v.id);
-              if (media !== 'all') qs.set('media', media);
-              const href = qs.toString() ? `/playbooks?${qs.toString()}` : '/playbooks';
-              return (
-                <Link
-                  key={v.id}
-                  href={href}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'border-[#141413] bg-[#141413] text-white'
-                      : 'border-[#E7E4DC] bg-[#FAF9F5] text-[#4E4A42] hover:border-[#141413]'
-                  }`}
-                >
-                  {tx.verticals[v.id] || v.label}
-                </Link>
-              );
-            })}
+            <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+              {VERTICALS.map((v) => {
+                const active = vertical === v.id;
+                const qs = new URLSearchParams();
+                if (q) qs.set('q', q);
+                if (v.id !== 'all') qs.set('vertical', v.id);
+                if (media !== 'all') qs.set('media', media);
+                const href = qs.toString() ? `/playbooks?${qs.toString()}` : '/playbooks';
+                return (
+                  <Link
+                    key={v.id}
+                    href={href}
+                    className={`inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? 'border-[#141413] bg-[#141413] text-white'
+                        : 'border-[#E7E4DC] bg-[#FAF9F5] text-[#4E4A42] hover:border-[#141413]'
+                    }`}
+                  >
+                    {tx.verticals[v.id] || v.label}
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
 
@@ -230,16 +234,16 @@ export default async function PlaybooksPage({
                     {pb.summary}
                   </p>
 
-                  <div className="mt-auto flex items-center justify-between border-t border-[#F1EFE8] pt-3 text-xs">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#F1EFE8] pt-3 text-xs">
                     <Link
                       href={`/playbooks/${pb.slug}`}
-                      className="font-semibold text-[#5C584F] hover:text-[#141413]"
+                      className="inline-flex min-h-[36px] items-center rounded-lg px-2 py-1.5 font-semibold text-[#5C584F] hover:bg-[#FAF9F5] hover:text-[#141413]"
                     >
                       {tx.readReport}
                     </Link>
                     <Link
                       href={`/studio?playbook=${encodeURIComponent(pb.slug)}`}
-                      className="rounded-lg bg-[#141413] px-2.5 py-1 text-[11px] font-semibold text-[#FACC15] hover:bg-[#2A2A26]"
+                      className="inline-flex min-h-[36px] items-center rounded-xl bg-[#141413] px-3.5 py-1.5 text-xs font-semibold text-[#FACC15] hover:bg-[#2A2A26]"
                     >
                       {tx.remixNow}
                     </Link>
