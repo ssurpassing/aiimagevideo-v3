@@ -13,11 +13,13 @@ import {
   Clock,
   Zap,
 } from 'lucide-react';
+import { opsText } from '@/lib/i18n/ui-extra';
 import { useLocale } from '@/components/LocaleProvider';
 
 type Source = {
   id: string;
   repo: string;
+  mediaType: string;
   branch: string;
   filePath: string;
   displayName: string;
@@ -47,6 +49,7 @@ export default function KbAdminPage() {
   const [totalPlaybooks, setTotalPlaybooks] = useState(0);
   const [loading, setLoading] = useState(true);
   const [harvesting, setHarvesting] = useState(false);
+  const [mediaType,setMediaType]=useState('image');
   const [newRepo, setNewRepo] = useState('');
   const [newFile, setNewFile] = useState('README.md');
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -170,7 +173,7 @@ export default function KbAdminPage() {
     await fetch('/api/admin/sources', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo: newRepo, filePath: newFile }),
+      body: JSON.stringify({ repo: newRepo, filePath: newFile, mediaType }),
     });
     setNewRepo('');
     await load();
@@ -189,7 +192,7 @@ export default function KbAdminPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:flex-row sm:items-center">
+      <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:flex-row sm:flex-wrap sm:items-center">
         <div>
           <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-0.5 text-[11px] font-bold text-[#9A6700]">
             <Clock className="h-3 w-3" />
@@ -322,7 +325,7 @@ export default function KbAdminPage() {
         <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 lg:col-span-7">
           <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-[#141413]">
             <GitBranch className="h-4 w-4 text-[#CA8A04]" />
-            {isZh ? '监控中的 GitHub 优质提示词源' : 'Monitored GitHub Prompt Sources'}
+            {opsText(locale,'kbSources')} · {sources.filter(s=>s.enabled).length} / {sources.length}
           </h2>
 
           {loading ? (
@@ -337,7 +340,7 @@ export default function KbAdminPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-mono text-xs font-bold text-[#141413]">
-                        {src.repo}
+                        {opsText(locale,src.mediaType)} · {src.repo}
                       </span>
                       <span className="rounded border border-[#E7E4DC] bg-white px-1.5 py-0.5 font-mono text-[10px]">
                         {src.filePath}
@@ -370,7 +373,7 @@ export default function KbAdminPage() {
             </div>
           )}
 
-          <form onSubmit={addSource} className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <form onSubmit={addSource} className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <input
               required
               value={newRepo}
@@ -381,9 +384,13 @@ export default function KbAdminPage() {
             <input
               value={newFile}
               onChange={(e) => setNewFile(e.target.value)}
-              placeholder="README.md"
+              placeholder="README.md / JSON"
               className="w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F5] px-3 py-2 font-mono text-xs sm:w-36"
             />
+            <select className="rounded-xl border border-stone-200 px-2 text-xs" value={mediaType} onChange={e=>setMediaType(e.target.value)}>
+              <option value="image">{opsText(locale,'image')}</option>
+              <option value="video">{opsText(locale,'video')}</option>
+            </select>
             <button
               type="submit"
               className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#141413] px-4 py-2 text-xs font-semibold text-white"

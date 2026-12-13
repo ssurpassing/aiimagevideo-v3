@@ -1,8 +1,12 @@
 import { runPlaybookHarvest } from '../src/lib/kb/harvester';
 
 async function main() {
-  console.log('🍌 Harvesting GitHub prompts into Supabase v3_kb_playbook...');
-  const result = await runPlaybookHarvest({ triggerType: 'cli_seed', maxAdd: 24 });
+  console.log('🍌 Harvesting playbooks into PostgreSQL v3_kb_playbook...');
+  const result = await runPlaybookHarvest({
+    triggerType: 'cli_seed',
+    maxAdd: 24,
+    githubOnly: process.argv.includes('--github-only'),
+  });
   for (const log of result.logs) {
     console.log(`[${log.time.slice(11, 19)}] ${log.message}`);
   }

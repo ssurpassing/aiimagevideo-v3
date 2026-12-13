@@ -29,6 +29,7 @@ export async function POST(req: Request) {
     branch?: string;
     filePath?: string;
     displayName?: string;
+    mediaType?: string;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -53,6 +54,7 @@ export async function POST(req: Request) {
     .values({
       id,
       repo: normalized,
+      mediaType: body.mediaType === 'video' ? 'video' : 'image',
       branch: (body.branch || 'main').trim(),
       filePath: (body.filePath || 'README.md').trim(),
       displayName: (body.displayName || normalized).trim(),

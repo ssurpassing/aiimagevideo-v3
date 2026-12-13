@@ -69,6 +69,8 @@ export async function listPublishedPlaybooks(params?: {
       .from(v3KbPlaybook)
       .where(and(...conditions))
       .orderBy(
+        sql`row_number() over (partition by ${v3KbPlaybook.sourceRepo} order by
+          ${v3KbPlaybook.publishedAt} desc, ${v3KbPlaybook.qualityScore} desc, ${v3KbPlaybook.id})`,
         sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
         desc(v3KbPlaybook.qualityScore),
         desc(v3KbPlaybook.publishedAt)
@@ -118,6 +120,7 @@ export async function searchPlaybooksForRag(params: {
     conditions.push(eq(v3KbPlaybook.mediaType, params.mediaType));
   }
 
+  const baseConditions = [...conditions];
   if (tokens.length > 0) {
     const tokenMatchers = tokens.map((tok) => {
       const like = `%${tok}%`;
@@ -132,12 +135,14 @@ export async function searchPlaybooksForRag(params: {
     conditions.push(or(...tokenMatchers)!);
   }
 
+  const sourceRank = sql`row_number() over (partition by ${v3KbPlaybook.sourceRepo}
+    order by ${v3KbPlaybook.qualityScore} desc, ${v3KbPlaybook.publishedAt} desc, ${v3KbPlaybook.id})`;
   let rows = await db
     .select()
     .from(v3KbPlaybook)
     .where(and(...conditions))
     .orderBy(
-      sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
+      sourceRank,
       desc(v3KbPlaybook.qualityScore)
     )
     .limit(limit);
@@ -147,9 +152,9 @@ export async function searchPlaybooksForRag(params: {
     rows = await db
       .select()
       .from(v3KbPlaybook)
-      .where(eq(v3KbPlaybook.status, 'published'))
+      .where(and(...baseConditions))
       .orderBy(
-        sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
+        sourceRank,
         desc(v3KbPlaybook.qualityScore)
       )
       .limit(limit);

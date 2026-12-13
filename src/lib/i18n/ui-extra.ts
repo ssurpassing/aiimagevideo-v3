@@ -1793,6 +1793,7 @@ const opsLabels: Record<string,string[]> = {
   repeatPay: ["再次付费人数","Repeat payers"],
   mobile: ["移动端","Mobile"],
   desktop: ["桌面端","Desktop"],
+  kbSources: ["提示词数据源（已启用 / 全部）","Prompt sources (enabled / total)"],
   directory: ["用户列表","User directory"],
   dirLogins: ["最近 20 次登录（含注册自动登录）","Last 20 sign-ins including automatic sign-in at registration"],
   dirMethod: ["登录方式","Sign-in method"],

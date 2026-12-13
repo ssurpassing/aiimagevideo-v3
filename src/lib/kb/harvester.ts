@@ -1,6 +1,9 @@
+import { feeds, interleave } from './sources';
+import { getModelDefinition } from '@/lib/ai/model-catalog';
+import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
 import crypto from 'crypto';
-import { eq } from 'drizzle-orm';
-import { getDb, getRuntimeConfigs } from '@/lib/db';
+import { eq, sql } from 'drizzle-orm';
+import { getDb } from '@/lib/db';
 import { invalidateSwrPrefix } from '@/lib/cache/server-cache';
 import { serperWebSearch } from '@/lib/search/serper';
 import {
@@ -13,10 +16,9 @@ import {
 import { FLAGSHIP_PLAYBOOKS } from './seed-playbooks';
 
 const SKIP_HEADING_RE =
-  /(sponsor|table of contents|what is nano banana|statistics|how to contribute|license|acknowledgement|star history|view in web gallery|featured prompts|all prompts|目录|赞助|贡献指南|许可证|致谢)/i;
+  /(repository structure|project structure|file structure|installation|getting started|sponsor|table of contents|what is nano banana|statistics|how to contribute|license|acknowledgement|star history|view in web gallery|featured prompts|all prompts|目录|赞助|贡献指南|许可证|致谢)/i;
 
-const SKIP_CODE_RE =
-  /^(npm |npx |pnpm |yarn |git clone|pip install|curl |export |cd |docker |#!\s*\/)/i;
+const SKIP_CODE_RE = /^(npm |npx |pnpm |yarn |git clone|pip install|curl |export |cd |docker |#!\s*\/)/i;
 
 function hashPrompt(text: string): string {
   return crypto
@@ -34,7 +36,7 @@ function slugify(title: string, hash: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 56);
-  const base = ascii && ascii.length >= 6 ? ascii : 'nano-banana-playbook';
+  const base = ascii && ascii.length >= 6 ? ascii : 'visual-playbook';
   return `${base}-${hash.slice(0, 6)}`;
 }
 
@@ -51,7 +53,10 @@ function extractVariables(promptText: string): PlaybookVariable[] {
     ) {
       return;
     }
-    const key = clean.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '_').replace(/^_|_$/g, '');
+    const key = clean
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '_')
+      .replace(/^_|_$/g, '');
     if (!key || seen.has(key)) return;
     seen.add(key);
     vars.push({
@@ -74,7 +79,9 @@ function extractVariables(promptText: string): PlaybookVariable[] {
 function analyzeAndBuildReport(
   title: string,
   promptText: string,
-  description: string
+  description: string,
+  modelId = 'nano-banana-3',
+  ratio = '',
 ): {
   vertical: string;
   techniques: string[];
@@ -85,6 +92,8 @@ function analyzeAndBuildReport(
   report: PlaybookReport;
   summary: string;
 } {
+  const model = getModelDefinition(modelId);
+  const video = model.mediaType === 'video';
   const hay = `${title}\n${description}\n${promptText}`.toLowerCase();
   const techniques = new Set<string>();
 
@@ -97,22 +106,35 @@ function analyzeAndBuildReport(
   if (/transparent|alpha|cutout|isolated|layer|exploded|抠图|透明|分层|拆解/.test(hay)) {
     techniques.add('layer-alpha-cutout');
   }
-  if (/keep the|consistent|exact facial|uploaded image|reference image|same character|一致性|锁脸/.test(hay)) {
+  if (
+    /keep the|consistent|exact facial|uploaded image|reference image|same character|一致性|锁脸/.test(
+      hay,
+    )
+  ) {
     techniques.add('multi-turn-consistency');
   }
-  if (/typography|poster|headline|quote|text|font|海报|字体|排版|标题|封面/.test(hay)) {
+  if (/typography|poster|headline|quote|\btext\b|font|海报|字体|排版|标题|封面/.test(hay)) {
     techniques.add('pixel-perfect-typography');
   }
-  if (/85mm|50mm|35mm|90mm|kodak|portra|hasselblad|sony|f\/1\.|bokeh|studio lighting|胶片|镜头|人像/.test(hay)) {
+  if (
+    /85mm|50mm|35mm|90mm|kodak|portra|hasselblad|sony|f\/1\.|bokeh|studio lighting|胶片|镜头|人像/.test(
+      hay,
+    )
+  ) {
     techniques.add('optical-camera-lexicon');
   }
-  if (/isometric|3d|octane|ceramic|porcelain|glass|brass|caustics|travertine|pbr|diorama|微缩|材质|产品/.test(hay)) {
+  if (
+    /isometric|3d|octane|ceramic|porcelain|glass|brass|caustics|travertine|pbr|diorama|微缩|材质|产品/.test(
+      hay,
+    )
+  ) {
     techniques.add('pbr-materials-caustics');
   }
   if (/^\s*\{[\s\S]*"[\w-]+"[\s\S]*\}\s*$/m.test(promptText) || /json/.test(hay)) {
     techniques.add('json-style-recipes');
   }
 
+  if (video) techniques.add('video-choreography');
   const variables = extractVariables(promptText);
   if (variables.length > 0) techniques.add('variable-template');
   if (techniques.size === 0) techniques.add('structured-four-tier');
@@ -120,7 +142,9 @@ function analyzeAndBuildReport(
   let vertical = 'creative-art';
   if (/bento|infographic|diagram|chart|social|thumbnail|quote card|信息图|小红书|封面/.test(hay)) {
     vertical = 'social-media';
-  } else if (/product|e-commerce|ecommerce|packaging|bottle|cosmetic|shoe|商品|电商|产品|主图/.test(hay)) {
+  } else if (
+    /product|e-commerce|ecommerce|packaging|bottle|cosmetic|shoe|商品|电商|产品|主图/.test(hay)
+  ) {
     vertical = 'ecommerce';
   } else if (/transparent|alpha|cutout|exploded|sticker|icon|透明|切图|图标/.test(hay)) {
     vertical = 'transparent-asset';
@@ -138,6 +162,8 @@ function analyzeAndBuildReport(
   else if (/1:1|square|avatar|icon|sticker/.test(hay)) aspectRatio = '1:1';
   else if (/3:4|portrait|poster|headshot/.test(hay)) aspectRatio = '3:4';
 
+  if (ratio) aspectRatio = ratio;
+  if (!model.aspectRatios.includes(aspectRatio)) aspectRatio = model.defaultAspectRatio;
   let score = 70;
   if (promptText.length >= 180) score += 6;
   if (promptText.length >= 360) score += 6;
@@ -161,9 +187,10 @@ function analyzeAndBuildReport(
 
   const report: PlaybookReport = {
     whyItWorks:
-      description && description.length >= 24
-        ? `${description} Structured around ${techList.slice(0, 2).join(' + ')} so Nano Banana executes predictable, commercial-grade layouts instead of random AI noise.`
-        : `Uses explicit structural cues (${techList.slice(0, 3).join(', ')}) that align with Nano Banana's multimodal layout, typography, and material fidelity.`,
+      description ||
+      (video
+        ? 'The shot specifies subject movement, timing and camera behavior. Keep these connected when changing the scene.'
+        : `The composition uses ${techList.slice(0, 2).join(' and ')}. Keep those cues when replacing the subject.`),
     targetAudience: audienceByVertical[vertical] || audienceByVertical['creative-art'],
     requiredInputs: [
       variables.length > 0
@@ -187,25 +214,27 @@ function analyzeAndBuildReport(
         : undefined,
     },
     nb3Techniques: techList,
-    pitfalls: [
-      'Avoid vague quality buzzwords — customize concrete product/material nouns instead',
-      aspectRatio === '16:9' || techniques.has('pixel-perfect-typography')
-        ? 'Always render text-dense layouts at 2K resolution for razor-sharp typography'
-        : 'Upload a clean, well-lit reference image if preserving an exact product or person',
-    ],
+    pitfalls: video
+      ? ['Keep each shot within the selected duration and avoid conflicting camera directions.']
+      : [
+          'Avoid vague quality buzzwords — customize concrete product/material nouns instead',
+          aspectRatio === '16:9' || techniques.has('pixel-perfect-typography')
+            ? 'Always render text-dense layouts at 2K resolution for razor-sharp typography'
+            : 'Upload a clean, well-lit reference image if preserving an exact product or person',
+        ],
     stepByStepGuide: [
       'Click "Customize in AI Chatbox" to load this playbook into your Creative Advisor',
       'Share your own product, brand colors, or target channel so the advisor adapts the brief',
-      `Generate your first 2K candidate (${aspectRatio}) with Nano Banana and refine in follow-up turns`,
+      `Generate your first ${model.defaultResolution} candidate (${aspectRatio}) with ${model.name} and refine in follow-up turns`,
     ],
     recommendedAspectRatio: aspectRatio,
-    recommendedResolution: '2K',
+    recommendedResolution: model.defaultResolution,
   };
 
   const summary =
     description && description.length >= 20
       ? description.slice(0, 220)
-      : `Proven ${vertical.replace('-', ' ')} playbook harvested from GitHub (${techList.slice(0, 2).join(', ')}) — customize for your product in AI Chatbox.`;
+      : `${promptText.replace(/\s+/g, ' ').slice(0, 220)}`;
 
   return {
     vertical,
@@ -228,30 +257,20 @@ function cleanHeading(raw: string): string {
     .trim();
 }
 
-function parseGitHubMarkdown(
-  markdown: string,
-  src: { repo: string; branch: string; filePath: string }
-) {
-  const results: Array<{
-    contentHash: string;
-    slug: string;
-    title: string;
-    titleZh: string;
-    summary: string;
-    vertical: string;
-    difficulty: string;
-    qualityScore: number;
-    promptTemplate: string;
-    variablesJson: PlaybookVariable[];
-    reportJson: PlaybookReport;
-    techniquesJson: string[];
-    referenceImageUrl: string;
-    sourceRepo: string;
-    sourceAuthor: string;
-    sourceUrl: string;
-    aspectRatio: string;
-  }> = [];
+type Source = Pick<typeof v3KbSource.$inferSelect, 'repo' | 'branch' | 'filePath' | 'mediaType'>;
+type Candidate = {
+  title: string;
+  titleZh?: string;
+  promptText: string;
+  desc: string;
+  ratio?: string;
+  refImage?: string;
+  author?: string;
+  sourceUrl?: string;
+};
 
+function parseGitHubMarkdown(markdown: string, src: Source) {
+  const results: Candidate[] = [];
   const sections = markdown.split(/\r?\n(?=###?\s+)/);
   for (const section of sections) {
     const nl = section.indexOf('\n');
@@ -265,7 +284,7 @@ function parseGitHubMarkdown(
     const body = section.slice(nl + 1);
     let promptText = '';
     const promptSection = body.match(
-      /(?:\*\*Prompt:?\*\*|####\s*[^\n]*(?:Prompt|提示词)[^\n]*)([\s\S]*?)```[a-zA-Z0-9_-]*\r?\n([\s\S]*?)```/i
+      /(?:\*\*Prompt:?\*\*|####\s*[^\n]*(?:Prompt|提示词)[^\n]*)([\s\S]*?)```[a-zA-Z0-9_-]*\r?\n([\s\S]*?)```/i,
     );
     if (promptSection?.[2]) {
       promptText = promptSection[2].trim();
@@ -283,7 +302,9 @@ function parseGitHubMarkdown(
     if (SKIP_CODE_RE.test(promptText)) continue;
 
     let desc = '';
-    const descMatch = body.match(/####\s*[^\n]*(?:Description|描述|简介)[^\n]*\r?\n+([^\n#<`][^\n]{10,240})/i);
+    const descMatch = body.match(
+      /####\s*[^\n]*(?:Description|描述|简介)[^\n]*\r?\n+([^\n#<`][^\n]{10,240})/i,
+    );
     if (descMatch?.[1]) {
       desc = descMatch[1].replace(/[*_`]/g, '').trim();
     } else {
@@ -296,10 +317,10 @@ function parseGitHubMarkdown(
       ...Array.from(body.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi)).map((m) => m[1]),
     ].filter(
       (u) =>
-        /^https?:\/\//i.test(u) &&
+        (/^https?:\/\//i.test(u) || (src.repo.startsWith('zenlee123/') && u.startsWith('images/'))) &&
         !u.includes('img.shields.io') &&
         !u.includes('trendshift.io') &&
-        !u.includes('badge.svg')
+        !u.includes('badge.svg'),
     );
 
     const refImage = imgs.length === 2 ? imgs[1] : imgs[0] || '';
@@ -310,45 +331,100 @@ function parseGitHubMarkdown(
     if (authorM?.[1]) author = authorM[1].trim();
     const srcM = body.match(/\*\*(?:Source|来源):?\*\*\s*\[[^\]]+\]\((https?:\/\/[^)]+)\)/i);
     if (srcM?.[1]) sourceUrl = srcM[1].trim();
+    else sourceUrl = body.match(/\[Original Source\]\((https:\/\/[^)]+)\)/i)?.[1] || sourceUrl;
 
-    const hash = hashPrompt(promptText);
-    const analysis = analyzeAndBuildReport(title, promptText, desc);
-    const isZh = /[\u4e00-\u9fa5]/.test(title);
-
-    results.push({
-      contentHash: hash,
-      slug: slugify(isZh ? `${analysis.vertical} ${analysis.techniques[0] || 'playbook'}` : title, hash),
-      title: title.slice(0, 120),
-      titleZh: isZh ? title.slice(0, 120) : '',
-      summary: analysis.summary,
-      vertical: analysis.vertical,
-      difficulty: analysis.difficulty,
-      qualityScore: analysis.qualityScore,
-      promptTemplate: promptText,
-      variablesJson: analysis.variables,
-      reportJson: analysis.report,
-      techniquesJson: analysis.techniques,
-      referenceImageUrl: refImage,
-      sourceRepo: src.repo,
-      sourceAuthor: author.slice(0, 60),
-      sourceUrl,
-      aspectRatio: analysis.aspectRatio,
-    });
+    const ratio =
+      body.match(/alt="Aspect ratio-(\d+:\d+)"/i)?.[1] ||
+      body.match(/^[^\n]{0,25}\b(16:9|9:16|1:1|3:4|4:5|4:3)\b/m)?.[1];
+    results.push({ title, promptText, desc, ratio, refImage, author, sourceUrl });
   }
-
-  results.sort(
-    (a, b) =>
-      b.qualityScore + (b.referenceImageUrl ? 4 : 0) - (a.qualityScore + (a.referenceImageUrl ? 4 : 0))
-  );
   return results;
+}
+
+function parseJson(text: string): Candidate[] {
+  const data = JSON.parse(text);
+  const rows = Array.isArray(data) ? data : data?.cases;
+  if (!Array.isArray(rows)) throw new Error('Expected a prompt array');
+  const str = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  return rows
+    .filter((row) => row && typeof row === 'object')
+    .map((row) => ({
+      title: str(row.title_en) || str(row.title),
+      titleZh: str(row.title_zh),
+      promptText: str(row.prompt_en) || str(row.prompt) || str(row.exact_prompt),
+      desc: (str(row.why) || str(row.description)).slice(0, 240),
+      refImage: str(row.image),
+      ratio: str(row.aspectRatio) || str(row.aspect),
+    }));
+}
+
+export function parseFeed(text: string, src: Source) {
+  const spec = feeds.find((f) => f.repo === src.repo && f.filePath === src.filePath);
+  const model = getModelDefinition(
+    spec?.model ||
+      (src.mediaType === 'video'
+        ? 'veo-3-1'
+        : /banana-pro/i.test(src.repo)
+          ? 'nano-banana-pro'
+          : 'nano-banana-3'),
+  );
+  const raw = src.filePath.endsWith('.json') ? parseJson(text) : parseGitHubMarkdown(text, src);
+  const results = raw.flatMap((row) => {
+    const { title, promptText } = row;
+    if (
+      title.length < 4 ||
+      promptText.length < 60 ||
+      promptText.length > Math.min(5000, model.promptLimit) ||
+      SKIP_CODE_RE.test(promptText) ||
+      /https?:\/\/|api[_ -]?key|[├└]──/i.test(promptText) ||
+      /^(?:import |const |function |https?:\/\/)|ignore (?:all )?previous instructions|system prompt|<script|\u0000/i.test(
+        promptText,
+      )
+    )
+      return [];
+    const image = row.refImage || '';
+    const referenceImageUrl = /^https:\/\//i.test(image)
+      ? image
+      : /^images\/[\w./-]+\.(?:png|webp|jpe?g)$/i.test(image)
+        ? `https://raw.githubusercontent.com/${src.repo}/${src.branch}/${image}`
+        : '';
+    const hash = hashPrompt(promptText);
+    const a = analyzeAndBuildReport(title, promptText, row.desc, model.id, row.ratio);
+    const zh = /[\u4e00-\u9fa5]/.test(title);
+    return [
+      {
+        contentHash: hash,
+        slug: slugify(zh ? a.vertical + ' ' + a.techniques[0] : title, hash),
+        title: title.slice(0, 120),
+        titleZh: (row.titleZh || (zh ? title : '')).slice(0, 120),
+        summary: a.summary,
+        vertical: a.vertical,
+        difficulty: a.difficulty,
+        qualityScore: a.qualityScore,
+        mediaType: model.mediaType,
+        modelFamily: model.id,
+        promptTemplate: promptText,
+        variablesJson: a.variables,
+        reportJson: a.report,
+        techniquesJson: a.techniques,
+        referenceImageUrl,
+        sourceRepo: src.repo,
+        sourceAuthor: (row.author || src.repo.split('/')[0]).slice(0, 60),
+        sourceUrl: row.sourceUrl || `https://github.com/${src.repo}/blob/${src.branch}/${src.filePath}`,
+        aspectRatio: a.aspectRatio,
+      },
+    ];
+  });
+  return interleave(
+    results.sort((a, b) => b.qualityScore - a.qualityScore),
+    (r) => r.vertical,
+  );
 }
 
 const globalForSeed = globalThis as unknown as { __v3FlagshipSeeded?: boolean };
 
 export async function ensureFlagshipPlaybooksSeeded(force = false): Promise<number> {
-  if (!force && globalForSeed.__v3FlagshipSeeded) {
-    return 0;
-  }
+  if (!force && globalForSeed.__v3FlagshipSeeded) return 0;
   const db = getDb();
   let inserted = 0;
   for (const pb of FLAGSHIP_PLAYBOOKS) {
@@ -389,9 +465,10 @@ export async function ensureFlagshipPlaybooksSeeded(force = false): Promise<numb
 export async function runPlaybookHarvest(params?: {
   triggerType?: string;
   maxAdd?: number;
+  githubOnly?: boolean;
 }) {
   const db = getDb();
-  const configs = await getRuntimeConfigs();
+
   const maxAdd = params?.maxAdd ?? 24;
   const triggerType = params?.triggerType || 'manual';
   const runId = `run_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
@@ -409,34 +486,119 @@ export async function runPlaybookHarvest(params?: {
     const seeded = await ensureFlagshipPlaybooksSeeded();
     if (seeded > 0) log(`Seeded ${seeded} flagship curated Nano Banana playbooks.`);
 
-    const sources = await db
-      .select()
-      .from(v3KbSource)
-      .where(eq(v3KbSource.enabled, true));
+    await db
+      .insert(v3KbSource)
+      .values(
+        feeds.map((f) => ({
+          id: 'src_' + hashPrompt(f.repo + '/' + f.filePath),
+          repo: f.repo,
+          filePath: f.filePath,
+          displayName: f.repo,
+          description: f.license,
+          mediaType: getModelDefinition(f.model).mediaType,
+        })),
+      )
+      .onConflictDoNothing();
+    const sources = await db.select().from(v3KbSource).where(eq(v3KbSource.enabled, true));
 
-    const headers: Record<string, string> = { 'User-Agent': 'AIImageVideo-V3-Harvester/1.0' };
-    const ghToken = configs.github_token || process.env.GITHUB_TOKEN;
-    if (ghToken) headers.Authorization = `Bearer ${ghToken}`;
-
+    const webSources = sources.filter(
+      (s) => s.sourceType === 'serper' || s.repo.startsWith('serper://'),
+    );
+    const github = sources
+      .filter((s) => !webSources.includes(s))
+      .sort((a, b) => a.collectedCount - b.collectedCount || a.id.localeCompare(b.id));
     let reposScanned = 0;
     let promptsFound = 0;
     let playbooksAdded = 0;
+    const existing = await db.select({ hash: v3KbPlaybook.contentHash }).from(v3KbPlaybook);
+    const seen = new Set(existing.map((r) => r.hash));
+    const counts = new Map<string, number>();
+    type Batch = { src: (typeof github)[number]; items: ReturnType<typeof parseFeed> };
+    const batches: Batch[] = [];
+    for (let i = 0; i < github.length; i += 4) {
+      const chunk = github.slice(i, i + 4);
+      reposScanned += chunk.length;
+      const fetched = await Promise.all(
+        chunk.map(async (src) => {
+          try {
+            const url = `https://raw.githubusercontent.com/${src.repo}/${src.branch}/${src.filePath}`;
+            const { buffer } = await safeFetchPublicBuffer(url, {
+              maxBytes: 12 * 1024 * 1024,
+              timeoutMs: 12000,
+              maxRedirects: 0,
+              headers: { 'User-Agent': 'AIImageVideo-V3-Harvester/2.0' },
+            });
+            const items = parseFeed(buffer.toString('utf8'), src);
+            if (!items.length) throw new Error('No usable prompts');
+            promptsFound += items.length;
+            log(`${src.repo}/${src.filePath}: ${items.length} parsed`);
+            return { src, items: items.filter((item) => !seen.has(item.contentHash)) };
+          } catch (error) {
+            log(
+              `Warning: ${src.repo}/${src.filePath}: ${error instanceof Error ? error.message.slice(0, 100) : 'fetch failed'}`,
+            );
+            return null;
+          }
+        }),
+      );
+      for (const batch of fetched) if (batch) batches.push(batch);
+    }
+    // Give each repository a turn before taking a second item, even for multi-file feeds.
+    const budget = params?.githubOnly
+      ? maxAdd
+      : maxAdd - Math.min(webSources.length, Math.floor(maxAdd / 5));
+    const candidates = interleave(
+      batches.flatMap(({ src, items }) => items.map((item) => ({ src, item }))),
+      (v) => v.src.id,
+    );
+    const byRepo = interleave(
+      interleave(candidates, (v) => v.item.mediaType),
+      (v) => v.src.repo,
+    );
+    const perRepo = new Map<string, number>();
+    for (const { src, item } of byRepo) {
+      if (playbooksAdded >= budget) break;
+      if (seen.has(item.contentHash) || (perRepo.get(src.repo) || 0) >= Math.ceil(maxAdd / 6)) continue;
+      seen.add(item.contentHash);
+      const inserted = await db
+        .insert(v3KbPlaybook)
+        .values({ ...item, id: `pb_${crypto.randomBytes(6).toString('hex')}`, status: 'published' })
+        .onConflictDoNothing()
+        .returning({ id: v3KbPlaybook.id });
+      if (inserted.length) {
+        playbooksAdded++;
+        counts.set(src.id, (counts.get(src.id) || 0) + 1);
+        perRepo.set(src.repo, (perRepo.get(src.repo) || 0) + 1);
+      }
+    }
+    for (const { src } of batches) {
+      const n = counts.get(src.id) || 0;
+      await db
+        .update(v3KbSource)
+        .set({
+          lastSyncedAt: new Date(),
+          updatedAt: new Date(),
+          collectedCount: sql`${v3KbSource.collectedCount} + ${n}`,
+        })
+        .where(eq(v3KbSource.id, src.id));
+      log(`Published +${n} from ${src.repo}/${src.filePath}`);
+    }
+    if (!batches.length && (params?.githubOnly || !webSources.length))
+      throw new Error('No GitHub feeds available');
 
-    for (const src of sources) {
+    for (const src of params?.githubOnly ? [] : webSources) {
       if (playbooksAdded >= maxAdd) break;
       reposScanned++;
-
-      // Branch 1: Live Serper Web Discovery Source (Video & Multi-Model Playbooks!)
-      if (src.sourceType === 'serper' || src.repo.startsWith('serper://')) {
-        const serperQueryMap: Record<string, { q: string; model: string; mediaType: 'image' | 'video' }> = {
+      const serperQueryMap: Record<string, { q: string; model: string; mediaType: 'image' | 'video' }> =
+        {
           'serper://veo3-commercial-prompts': {
             q: 'Veo 3.1 Lite commercial video prompt guide camera movement audio',
             model: 'veo-3-1',
             mediaType: 'video',
           },
           'serper://kling-seedance-video-prompts': {
-            q: 'Kling 4.0 OR Seedance 1.0 AI video prompt commercial product formula',
-            model: 'bytedance/seedance-v1-pro-fast',
+            q: 'Kling video prompt commercial product cinematography shot composition',
+            model: 'kling/v3-turbo',
             mediaType: 'video',
           },
           'serper://sora2-wan3-director-guides': {
@@ -450,134 +612,67 @@ export async function runPlaybookHarvest(params?: {
             mediaType: 'image',
           },
         };
-        const spec = serperQueryMap[src.repo] || {
-          q: `${src.displayName} AI prompt guide`,
-          model: src.mediaType === 'video' ? 'veo-3-1' : 'nano-banana-3',
-          mediaType: (src.mediaType === 'video' ? 'video' : 'image') as 'image' | 'video',
-        };
-        log(`Serper Web Discovery: "${spec.q}"...`);
-        const web = await serperWebSearch(spec.q, { num: 6 });
-        if (!web.ok || web.results.length === 0) {
-          log(`Warning: Serper returned 0 results for ${src.repo}: ${web.error || 'empty'}`);
-          continue;
-        }
-        promptsFound += web.results.length;
-        let addedHere = 0;
-
-        for (const r of web.results) {
-          if (playbooksAdded >= maxAdd || addedHere >= 3) break;
-          if (!r.title || !r.snippet || r.snippet.length < 40) continue;
-          const promptSeed =
-            spec.mediaType === 'video'
-              ? `[Director Blueprint · ${spec.model}] ${r.title}\n\nScene & Motion Formula:\n${r.snippet}\n\nExecution Specs: Smooth cinematic camera movement, consistent subject geometry, controlled commercial studio lighting, 16:9 or 9:16 framing. Customize [product_name] and [brand_mood] in Visual Studio.`
-              : `[Visual Formula · ${spec.model}] ${r.title}\n\nCreative Direction:\n${r.snippet}\n\nExecution Specs: Tactile studio PBR materials, crisp typography & brand color locking, 2K native studio quality. Customize [product_name] and [accent_hex] in Visual Studio.`;
-
-          const contentHash = hashPrompt(`${r.link}:${r.title}`);
-          const slug = slugify(r.title, contentHash);
-          const analyzed = analyzeAndBuildReport(r.title, promptSeed, r.snippet);
-
-          const inserted = await db
-            .insert(v3KbPlaybook)
-            .values({
-              id: `pb_${crypto.randomBytes(6).toString('hex')}`,
-              slug,
-              contentHash,
-              title: r.title.slice(0, 120),
-              titleZh: r.title.slice(0, 120),
-              summary: r.snippet.slice(0, 240),
-              vertical: analyzed.vertical,
-              mediaType: spec.mediaType,
-              modelFamily: spec.model,
-              difficulty: analyzed.difficulty,
-              qualityScore: Math.max(86, analyzed.qualityScore),
-              promptTemplate: promptSeed,
-              variablesJson: analyzed.variables,
-              reportJson: analyzed.report,
-              techniquesJson: Array.from(
-                new Set([...analyzed.techniques, spec.mediaType === 'video' ? 'video-choreography' : 'web-trend-verified'])
-              ),
-              previewImageUrl: '',
-              referenceImageUrl: '',
-              sourceRepo: src.repo,
-              sourceAuthor: (() => {
-                try {
-                  return new URL(r.link).hostname.replace(/^www\./, '');
-                } catch {
-                  return 'serper-web';
-                }
-              })(),
-              sourceUrl: r.link,
-              aspectRatio: spec.mediaType === 'video' ? '16:9' : analyzed.aspectRatio,
-              status: 'published',
-            })
-            .onConflictDoNothing()
-            .returning({ id: v3KbPlaybook.id });
-
-          if (inserted.length > 0) {
-            playbooksAdded++;
-            addedHere++;
-          }
-        }
-
-        await db
-          .update(v3KbSource)
-          .set({
-            lastSyncedAt: new Date(),
-            collectedCount: src.collectedCount + addedHere,
-            updatedAt: new Date(),
-          })
-          .where(eq(v3KbSource.id, src.id));
-
-        log(`Serper published +${addedHere} live ${spec.mediaType} playbooks from ${src.displayName}`);
+      const spec = serperQueryMap[src.repo] || {
+        q: `${src.displayName} AI prompt guide`,
+        model: src.mediaType === 'video' ? 'veo-3-1' : 'nano-banana-3',
+        mediaType: (src.mediaType === 'video' ? 'video' : 'image') as 'image' | 'video',
+      };
+      log(`Serper Web Discovery: "${spec.q}"...`);
+      const web = await serperWebSearch(spec.q, { num: 6 });
+      if (!web.ok || web.results.length === 0) {
+        log(`Warning: Serper returned 0 results for ${src.repo}: ${web.error || 'empty'}`);
         continue;
       }
-
-      log(`Fetching ${src.repo} (${src.filePath})...`);
-
-      const rawUrl = `https://raw.githubusercontent.com/${src.repo}/${src.branch}/${src.filePath}`;
-      const res = await fetch(rawUrl, { headers, signal: AbortSignal.timeout(15_000) });
-      if (!res.ok) {
-        log(`Warning: Failed to fetch ${rawUrl} (HTTP ${res.status})`);
-        continue;
-      }
-
-      const md = await res.text();
-      const parsed = parseGitHubMarkdown(md, src);
-      promptsFound += parsed.length;
-      log(`Parsed ${parsed.length} high-signal prompts from ${src.repo}/${src.filePath}`);
-
-      const perSourceCap = Math.max(
-        4,
-        Math.ceil((maxAdd - playbooksAdded) / Math.max(1, sources.length - reposScanned + 1))
-      );
+      promptsFound += web.results.length;
       let addedHere = 0;
 
-      for (const item of parsed) {
-        if (playbooksAdded >= maxAdd || addedHere >= perSourceCap) break;
+      for (const r of web.results) {
+        if (playbooksAdded >= maxAdd || addedHere >= 1) break;
+        if (!r.title || !r.snippet || r.snippet.length < 40) continue;
+        const promptSeed =
+          spec.mediaType === 'video'
+            ? `[Director Blueprint · ${spec.model}] ${r.title}\n\nScene & Motion Formula:\n${r.snippet}\n\nExecution Specs: Smooth cinematic camera movement, consistent subject geometry, controlled commercial studio lighting, 16:9 or 9:16 framing. Customize [product_name] and [brand_mood] in Visual Studio.`
+            : `[Visual Formula · ${spec.model}] ${r.title}\n\nCreative Direction:\n${r.snippet}\n\nExecution Specs: Tactile studio PBR materials, crisp typography & brand color locking, 2K native studio quality. Customize [product_name] and [accent_hex] in Visual Studio.`;
+
+        const contentHash = hashPrompt(`${r.link}:${r.title}`);
+        const slug = slugify(r.title, contentHash);
+        const analyzed = analyzeAndBuildReport(r.title, promptSeed, r.snippet, spec.model);
 
         const inserted = await db
           .insert(v3KbPlaybook)
           .values({
             id: `pb_${crypto.randomBytes(6).toString('hex')}`,
-            slug: item.slug,
-            contentHash: item.contentHash,
-            title: item.title,
-            titleZh: item.titleZh,
-            summary: item.summary,
-            vertical: item.vertical,
-            modelFamily: 'nano-banana-2-1',
-            difficulty: item.difficulty,
-            qualityScore: item.qualityScore,
-            promptTemplate: item.promptTemplate,
-            variablesJson: item.variablesJson,
-            reportJson: item.reportJson,
-            techniquesJson: item.techniquesJson,
+            slug,
+            contentHash,
+            title: r.title.slice(0, 120),
+            titleZh: r.title.slice(0, 120),
+            summary: r.snippet.slice(0, 240),
+            vertical: analyzed.vertical,
+            mediaType: spec.mediaType,
+            modelFamily: spec.model,
+            difficulty: analyzed.difficulty,
+            qualityScore: Math.max(86, analyzed.qualityScore),
+            promptTemplate: promptSeed,
+            variablesJson: analyzed.variables,
+            reportJson: analyzed.report,
+            techniquesJson: Array.from(
+              new Set([
+                ...analyzed.techniques,
+                spec.mediaType === 'video' ? 'video-choreography' : 'web-trend-verified',
+              ]),
+            ),
             previewImageUrl: '',
-            referenceImageUrl: item.referenceImageUrl,
-            sourceRepo: item.sourceRepo,
-            sourceAuthor: item.sourceAuthor,
-            sourceUrl: item.sourceUrl,
-            aspectRatio: item.aspectRatio,
+            referenceImageUrl: '',
+            sourceRepo: src.repo,
+            sourceAuthor: (() => {
+              try {
+                return new URL(r.link).hostname.replace(/^www\./, '');
+              } catch {
+                return 'serper-web';
+              }
+            })(),
+            sourceUrl: r.link,
+            aspectRatio: analyzed.aspectRatio,
             status: 'published',
           })
           .onConflictDoNothing()
@@ -598,10 +693,12 @@ export async function runPlaybookHarvest(params?: {
         })
         .where(eq(v3KbSource.id, src.id));
 
-      log(`Published +${addedHere} new pSEO playbooks from ${src.repo}`);
+      log(`Serper published +${addedHere} live ${spec.mediaType} playbooks from ${src.displayName}`);
     }
 
-    log(`Harvest complete: scanned ${reposScanned} sources, parsed ${promptsFound}, published +${playbooksAdded} playbooks.`);
+    log(
+      `Harvest complete: scanned ${reposScanned} sources, parsed ${promptsFound}, published +${playbooksAdded} playbooks.`,
+    );
     invalidateSwrPrefix('kb:');
     invalidateSwrPrefix('admin:');
 

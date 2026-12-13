@@ -1,3 +1,4 @@
+import { feeds } from '@/lib/kb/sources';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -61,6 +62,7 @@ export default async function PlaybookDetailPage({
     listPublishedPlaybooks({ vertical: pb.vertical, limit: 4 }).catch(() => []),
   ]);
   const tx = getExtraMessages(locale).explore;
+  const feed = feeds.find(f=>f.repo===pb.sourceRepo);
   const pbExtra = getV3ExtraI18n(locale).playbooksExtra;
 
   let navUser: NavUserSummary = { authenticated: false };
@@ -270,7 +272,8 @@ export default async function PlaybookDetailPage({
 
             {pb.sourceUrl && (
               <div className="flex items-center justify-between rounded-xl border border-[#E7E4DC] bg-white px-4 py-3 text-xs text-[#666259]">
-                <span>{pbExtra.sourceLabel} {pb.sourceRepo || pb.sourceAuthor}</span>
+                <span>{pbExtra.sourceLabel} <a href={feed ? 'https://github.com/'+feed.repo : pb.sourceUrl} target="_blank" rel="noreferrer" className="underline">{pb.sourceRepo || pb.sourceAuthor}</a>
+                  {feed && <> · {pb.sourceRepo.startsWith('uniqaiapp/') ? 'UniqAI' : pb.sourceAuthor} · <a className="underline" href={feed.license==='CC0 1.0'?'https://creativecommons.org/publicdomain/zero/1.0/':'https://creativecommons.org/licenses/by/4.0/'}>{feed.license}</a></>}</span>
                 <a
                   href={pb.sourceUrl}
                   target="_blank"
