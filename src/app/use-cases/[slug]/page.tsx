@@ -1,4 +1,4 @@
-import { isWorkflow } from '@/lib/seo/workflows';
+import { industryFor, isWorkflow, resolveBrief } from '@/lib/seo/workflows';
 import { studioText } from '@/lib/i18n/ui-extra';
 import { localizedGuide } from '@/lib/seo/catalog';
 import { PlaybookImage } from '@/components/PlaybookImage';
@@ -27,9 +27,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const uc = getUseCaseBySlug(slug);
-  if (!uc) return { title: 'Use Case Not Found' };
+  const guide = getUseCaseBySlug(slug);
+  if (!guide) return { title: 'Use Case Not Found' };
 
+  const uc = localizedGuide(guide, await getServerLocale());
+  const cover = industryFor('use-cases/' + slug)?.image;
   const base = getAppBaseUrl();
   return {
     title: uc.titleEn,
@@ -40,29 +42,31 @@ export async function generateMetadata({
       description: uc.descriptionEn,
       url: `${base}/use-cases/${uc.slug}`,
       type: 'article',
+      ...(cover?.startsWith('https:') ? { images: [cover] } : {}),
     },
   };
 }
 
-export default async function UseCaseDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function UseCaseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const guide = getUseCaseBySlug(slug);
   if (!guide) notFound();
 
+  const industry = industryFor('use-cases/' + slug);
   const [locale, sessionUser, playbooks] = await Promise.all([
     getServerLocale(),
     getCurrentUser(),
-    listPublishedPlaybooks({ vertical: guide.verticals[0], limit: 4 }).catch(() => []),
+    industry ? [] : listPublishedPlaybooks({ vertical: guide.verticals[0], limit: 4 }).catch(() => []),
   ]);
   const uc = localizedGuide(guide, locale);
   const key = 'use-cases/' + slug;
   const preset = isWorkflow(key);
-  const sample = slug === 'amazon-listing-image-generator' ? 'bento-matcha'
-    : slug === 'shopify-product-photography' ? 'obsidian-speaker' : null;
+  const sample =
+    slug === 'amazon-listing-image-generator'
+      ? 'bento-matcha'
+      : slug === 'shopify-product-photography'
+        ? 'obsidian-speaker'
+        : null;
   const isZh = locale === 'zh';
   const base = getAppBaseUrl();
   const models = resolveUseCaseModels(uc);
@@ -112,7 +116,18 @@ export default async function UseCaseDetailPage({
     })),
   };
 
-  const otherCases = USE_CASE_CATALOG.filter((x) => x.slug !== uc.slug).slice(0, 4).map((x) => localizedGuide(x, locale));
+  const related = new Set([
+    'ecommerce-product-photography',
+    'shopify-product-photography',
+    'amazon-listing-image-generator',
+    'ai-commercial-video-ads',
+  ]);
+  const relevance = (other: string) =>
+    Number(industry ? related.has(other) : !!industryFor('use-cases/' + other));
+  const otherCases = USE_CASE_CATALOG.filter((x) => x.slug !== uc.slug)
+    .sort((a, b) => relevance(b.slug) - relevance(a.slug))
+    .slice(0, 4)
+    .map((x) => localizedGuide(x, locale));
 
   return (
     <div className="min-h-screen bg-[#F9F8F4]">
@@ -134,10 +149,34 @@ export default async function UseCaseDetailPage({
         </Link>
 
         <section className="flow-root rounded-3xl border border-[#E7E4DC] bg-white p-5 sm:p-10">
+          {industry && (
+            <figure className="mb-5 md:float-right md:ml-7 md:w-2/5">
+              <img
+                className="aspect-[5/3] w-full rounded-xl object-cover md:aspect-square"
+                src={industry.image}
+                alt={uc.headlineEn}
+              />
+              <figcaption className="mt-2 text-xs text-neutral-600">
+                {industry.example ? (
+                  <Link className="underline underline-offset-4" href={'/playbooks/' + industry.example}>
+                    {studioText(locale, 'examplesSeo')} ↗
+                  </Link>
+                ) : (
+                  studioText(locale, 'diagramSeo')
+                )}
+              </figcaption>
+            </figure>
+          )}
           {sample && (
             <figure className="mb-5 sm:float-right sm:ml-7 sm:w-2/5">
-              <img className="aspect-[5/3] w-full rounded-xl object-cover" src={`/playbooks/showcase-${sample}.jpg`} alt={uc.headlineEn} />
-              <figcaption className="mt-1 text-xs text-neutral-500">{studioText(locale, 'examplesSeo')}</figcaption>
+              <img
+                className="aspect-[5/3] w-full rounded-xl object-cover"
+                src={`/playbooks/showcase-${sample}.jpg`}
+                alt={uc.headlineEn}
+              />
+              <figcaption className="mt-1 text-xs text-neutral-500">
+                {studioText(locale, 'examplesSeo')}
+              </figcaption>
             </figure>
           )}
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-1 font-mono text-[11px] font-bold text-[#9A6700]">
@@ -151,26 +190,59 @@ export default async function UseCaseDetailPage({
             {isZh ? uc.descriptionZh : uc.descriptionEn}
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href={preset ? '/studio?brief=' + key : `/studio?model=${encodeURIComponent(primaryModel.id)}&mission=${encodeURIComponent(
-                isZh ? uc.starterPromptZh : uc.starterPromptEn
-              )}`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-[#FACC15] hover:bg-[#2A2A26]"
-            >
-              <Wand2 className="h-4 w-4" />
-              {preset ? studioText(locale, 'prefill') : isZh ? '在 Agent 画板一键启动此工作流' : 'Launch This Workflow in Studio'}
-            </Link>
-            <Link
-              href={`/studio?model=${encodeURIComponent(primaryModel.id)}&workflow=direct`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] px-5 py-3 text-xs font-bold text-[#141413] hover:border-[#141413]"
-            >
-              <Zap className="h-4 w-4 text-[#CA8A04]" />
-              {isZh
-                ? `用 ${primaryModel.name} 直接生成`
-                : `Direct Generate with ${primaryModel.name}`}
-            </Link>
-          </div>
+          {industry ? (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-1">
+              {(['photo', 'motion'] as const).map((shot) => {
+                const brief = resolveBrief(key, shot)!;
+                return (
+                  <Link
+                    key={shot}
+                    href={brief.href}
+                    className="group block rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-4 hover:border-[#A98208] focus-visible:outline-2"
+                  >
+                    <h2 className="flex items-center gap-2 font-display text-sm font-bold">
+                      <Wand2 size={16} className="shrink-0 text-[#996800]" />
+                      {studioText(locale, shot === 'motion' ? 'videoBrief' : 'photoBrief')}
+                      <ArrowRight size={16} className="ml-auto shrink-0" />
+                    </h2>
+                    <p className="my-2 text-[13px] leading-relaxed text-[#4E4A42]">
+                      {studioText(locale, brief.prompt)}
+                    </p>
+                    <span className="inline-flex items-center rounded-lg bg-[#141413] px-3 py-2 text-xs font-bold text-[#FACC15] group-hover:bg-[#34332e]">
+                      {studioText(locale, 'prefill')}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href={
+                  preset
+                    ? '/studio?brief=' + key
+                    : `/studio?model=${encodeURIComponent(primaryModel.id)}&mission=${encodeURIComponent(
+                        isZh ? uc.starterPromptZh : uc.starterPromptEn,
+                      )}`
+                }
+                className="inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-[#FACC15] hover:bg-[#2A2A26]"
+              >
+                <Wand2 className="h-4 w-4" />
+                {preset
+                  ? studioText(locale, 'prefill')
+                  : isZh
+                    ? '在 Agent 画板一键启动此工作流'
+                    : 'Launch This Workflow in Studio'}
+              </Link>
+              <Link
+                href={`/studio?model=${encodeURIComponent(primaryModel.id)}&workflow=direct`}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E2DFD5] bg-[#FAF9F5] px-5 py-3 text-xs font-bold text-[#141413] hover:border-[#141413]"
+              >
+                <Zap className="h-4 w-4 text-[#CA8A04]" />
+                {isZh ? `用 ${primaryModel.name} 直接生成` : `Direct Generate with ${primaryModel.name}`}
+              </Link>
+            </div>
+          )}
         </section>
 
         {/* Recommended Models */}
@@ -196,9 +268,7 @@ export default async function UseCaseDetailPage({
                       {m.defaultCredits} {isZh ? '积分起' : 'cr+'}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs text-[#5C584F]">
-                    {isZh ? m.bestForZh : m.bestFor}
-                  </p>
+                  <p className="mt-1.5 text-xs text-[#5C584F]">{isZh ? m.bestForZh : m.bestFor}</p>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-[#F1EFE8] pt-3">
                   <Link
@@ -282,12 +352,8 @@ export default async function UseCaseDetailPage({
           <div className="mt-4 divide-y divide-[#F1EFE8]">
             {uc.faqs.map((f, i) => (
               <div key={i} className="py-3.5 first:pt-0 last:pb-0">
-                <h3 className="text-xs font-bold text-[#141413]">
-                  {isZh ? f.qZh : f.qEn}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#5C584F]">
-                  {isZh ? f.aZh : f.aEn}
-                </p>
+                <h3 className="text-xs font-bold text-[#141413]">{isZh ? f.qZh : f.qEn}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#5C584F]">{isZh ? f.aZh : f.aEn}</p>
               </div>
             ))}
           </div>

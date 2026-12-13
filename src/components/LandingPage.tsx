@@ -1,6 +1,7 @@
 'use client';
 
 import { PlaybookImage } from '@/components/PlaybookImage';
+import { industryWorkflows } from '@/lib/seo/workflows';
 import { storeText, studioText } from '@/lib/i18n/ui-extra';
 
 import React, { useMemo, useState } from 'react';
@@ -274,6 +275,21 @@ export function LandingPage({
           </div>
         </section>
       )}
+
+      <section className="mx-auto max-w-[1320px] px-4 pt-10 sm:px-6">
+        <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          {studioText(locale, 'industryHeading')}
+        </h2>
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          {Object.entries(industryWorkflows).map(([key, item]) => (
+            <Link key={key} href={'/' + key} className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white pr-4 transition hover:border-[#141413]">
+              <img alt="" loading="lazy" width={96} height={96} src={item.image} className="size-20 shrink-0 object-cover lg:size-24" />
+              <span className="flex-1 text-sm font-bold lg:text-base">{storeText(locale,item.store).title}</span>
+              <ArrowUpRight size={17} className="shrink-0 text-[#9A6700]" />
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className="mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:py-22">
         <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">

@@ -34,8 +34,8 @@
 |第二批 · 商品上架运营|ai product image generator|ecommerce product image generator · ai product background generator · create product photos from one image|[商品图](https://aiimagevideo.io/ai-product-image-generator) 展示白底、场景、细节三类成品|
 |第二批 · 亚马逊卖家|amazon listing image generator|amazon product infographic generator · ai amazon listing images · amazon product feature image maker|先用[卖点图页](https://aiimagevideo.io/use-cases/bento-spec-infographics)验证，展示基于真实规格的副图，核对参数，不承诺平台审核结果|
 |第二批 · 消费电子品牌|ai exploded view generator|exploded product animation · electronics product render ai · exploded view product video|[硬件渲染](https://aiimagevideo.io/use-cases/3d-hardware-product-renders) 用耳机拆解再组装，标明概念演示，不能作为工程图|
-|储备 · 美妆品牌|ai skincare product photography|cosmetic product photography ai · skincare product background generator · beauty product photography ai|先在[电商摄影](https://aiimagevideo.io/use-cases/ecommerce-product-photography)验证瓶身、标签与光效|
-|储备 · 珠宝商家|ai jewelry product photography|necklace product photography ai · jewelry lifestyle photos ai · ring product image generator|同一摄影页先展示静物，核实尺寸、镶嵌细节后再做佩戴类页面|
+|第二批 · 美妆品牌|ai skincare product photography|cosmetic product photography ai · skincare product background generator · beauty product photography ai|在[护肤品摄影](https://aiimagevideo.io/use-cases/skincare-product-photography)验证瓶身、标签与光效|
+|第二批 · 珠宝商家|ai jewelry product photography|necklace product photography ai · jewelry lifestyle photos ai · ring product image generator|[珠宝摄影](https://aiimagevideo.io/use-cases/jewelry-product-photography)先展示静物构图示意，核实尺寸、镶嵌细节后再做佩戴类页面|
 
 ## 第一轮执行与复盘
 

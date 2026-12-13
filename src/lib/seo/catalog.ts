@@ -1,3 +1,4 @@
+import { industryFor, industryWorkflows, motionModel } from './workflows';
 import { storeText, studioText } from '@/lib/i18n/ui-extra';
 import type { Locale } from '@/lib/i18n/locale';
 import {
@@ -176,17 +177,18 @@ export type UseCaseSeoDef = {
   faqs: SeoFaqItem[];
 };
 
-export function storefront(store: 'amazon' | 'shopify', locale: Locale = 'en'): UseCaseSeoDef {
+function storefront(store: Parameters<typeof storeText>[1], locale: Locale = 'en'): UseCaseSeoDef {
+  const industry = Object.entries(industryWorkflows).find(([, item]) => item.store === store);
   const en = storeText(locale, store);
   const zh = storeText('zh', store);
-  const key = store === 'amazon' ? 'commercial5' : 'commercial6';
+  const key = industry?.[1].prompt ?? (store === 'amazon' ? 'commercial5' : 'commercial6');
   return {
-    slug: store === 'amazon' ? 'amazon-listing-image-generator' : 'shopify-product-photography',
+    slug: industry ? industry[0].slice('use-cases/'.length) : store === 'amazon' ? 'amazon-listing-image-generator' : 'shopify-product-photography',
     verticals: store === 'amazon' ? ['social-media','ecommerce'] : ['3d-product','ecommerce'],
-    mediaType: 'image',
+    mediaType: industry ? 'mixed' : 'image',
     titleEn: en.title, titleZh: zh.title, headlineEn: en.title, headlineZh: zh.title,
     descriptionEn: en.description, descriptionZh: zh.description,
-    recommendedModelIds: ['nano-banana-3','flux-3/klein','seedream/5-5'],
+    recommendedModelIds: industry ? [industry[1].model, 'flux-3/klein', motionModel, 'veo-3-1'] : ['nano-banana-3','flux-3/klein','seedream/5-5'],
     starterPromptEn: studioText(locale,key), starterPromptZh: studioText('zh',key),
     stepsEn: en.steps, stepsZh: zh.steps,
     faqs: [{qEn: en.question, aEn: en.answer, qZh: zh.question, aZh: zh.answer}],
@@ -194,6 +196,8 @@ export function storefront(store: 'amazon' | 'shopify', locale: Locale = 'en'): 
 }
 
 export function localizedGuide(uc: UseCaseSeoDef, locale: Locale) {
+  const industry = industryFor('use-cases/' + uc.slug);
+  if (industry) return storefront(industry.store, locale);
   if (uc.slug === 'amazon-listing-image-generator') return storefront('amazon',locale);
   if (uc.slug === 'shopify-product-photography') return storefront('shopify',locale);
   return uc;
@@ -479,47 +483,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
       },
     ],
   },
-  {
-    slug: '3d-hardware-product-renders',
-    verticals: ['3d-product', 'transparent-asset'],
-    mediaType: 'mixed',
-    titleEn: '3D Exploded Hardware & Industrial Product Render Studio',
-    titleZh: '3D 硬件拆解爆炸图与工业设计质感动画生成',
-    headlineEn: 'Floating Industrial Exploded Views & 3D Assembly Animations',
-    headlineZh: '苹果级 3D 硬件悬浮拆解图与机械结构组装短视频',
-    descriptionEn:
-      'Render razor-sharp floating component diagrams, anodized metal & glass materials, and 3D hardware assembly animations with Nano Banana 3, Kling Image 4.0, and MiniMax H3.',
-    descriptionZh:
-      '用 Nano Banana 3、Kling Image 4.0 与 MiniMax H3 渲染高精度阳极氧化金属、光学镜片拆解爆炸图与 3D 工业组装动画。',
-    recommendedModelIds: [
-      'nano-banana-3',
-      'kling-4-0/image',
-      'minimax-h3/text-to-video',
-      'kling-4.0/reference-to-video',
-    ],
-    starterPromptEn:
-      'Create a floating 3-layer exploded industrial hardware render showing brushed aluminum, optical lens, and internal acoustic core, plus a 3D assembly video concept.',
-    starterPromptZh:
-      '策划一套三层悬浮 3D 硬件拆解爆炸图（拉丝金属 + 光学镜片 + 内部声学核心），并配套一条 3D 组装动画视频方案。',
-    stepsEn: [
-      'Describe your hardware materials (anodized aluminum, frosted glass, ceramic) and key internal components.',
-      'Generate crisp 4K/8K exploded stills on Nano Banana 3 or Kling Image 4.0.',
-      'Animate the assembly sequence in 1 click using MiniMax H3 or Kling 4.0.',
-    ],
-    stepsZh: [
-      '描述产品材质（阳极氧化铝、磨砂玻璃、陶瓷等）与想展示的核心内部结构。',
-      '先用 Nano Banana 3 或 Kling Image 4.0 生成 4K/8K 清晰结构拆解图。',
-      '锁定拆解图为首帧，用 MiniMax H3 或 Kling 4.0 一键生成 3D 组装动画。',
-    ],
-    faqs: [
-      {
-        qEn: 'Which video model works best for 3D hardware assembly motion?',
-        aEn: 'MiniMax H3 (Hailuo 03) and Kling 4.0 excel at rigid-body hardware geometry, metallic reflections, and smooth mechanical camera sweeps.',
-        qZh: '3D 硬件拆解组装动画推荐用哪个视频模型？',
-        aZh: 'MiniMax H3（海螺 03）和 Kling 4.0 对刚体结构、金属高光反射与平滑机械运镜表现最为稳定。',
-      },
-    ],
-  },
+  ...Object.values(industryWorkflows).map(({ store }) => storefront(store)),
 ];
 
 export function getUseCaseBySlug(slug: string): UseCaseSeoDef | null {

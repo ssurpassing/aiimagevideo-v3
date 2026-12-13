@@ -1,6 +1,6 @@
 'use client';
 
-import { isWorkflow } from '@/lib/seo/workflows';
+import { briefSubject, isWorkflow } from '@/lib/seo/workflows';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -39,7 +39,7 @@ export function UsageEvents() {
     track('view', path);
     const brief = params.get('brief');
     if (path === '/studio' && isWorkflow(brief) && !params.get('mission') && !params.get('playbook') && !params.get('session')) {
-      track('briefOpen', brief);
+      track('briefOpen', briefSubject(brief, params.get('shot')));
     }
     if (path === '/studio' && params.get('playbook')) track('remix', params.get('playbook')!);
     const timer = setInterval(() => {

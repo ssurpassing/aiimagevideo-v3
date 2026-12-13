@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RefreshCw, CircleAlert, Loader2, Download, ArrowUpRight, Activity } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
-import { opsText } from '@/lib/i18n/ui-extra';
+import { industryWorkflows, briefSubject } from '@/lib/seo/workflows';
+import { opsText, storeText } from '@/lib/i18n/ui-extra';
 import { estimatedCost, localDay } from '@/lib/ops/range';
 
 import styles from './Operations.module.css';
@@ -772,12 +773,24 @@ function Desk({ params }: { params: string }) {
             </div>
           </>
         );
-      case 'seo':
+      case 'seo': {
+        const segments = new Map((s.briefs || []).map((row) => [row.subject, row]));
+        const industryRows = Object.entries(industryWorkflows).flatMap(([key, guide]) =>
+          ['photo', 'motion'].map((shot) => {
+            const subject = briefSubject(key, shot);
+            const entry = segments.get(subject);
+            segments.delete(subject);
+            return {
+              visit: 0, uploads: 0, intent: 0, renders: 0, newbuyers: 0, ...entry,
+              subject: storeText(locale, guide.store).title + ' · ' + t(shot === 'motion' ? 'video' : 'image'),
+            };
+          }),
+        );
         return (
           <>
             <Panel title={t('briefPerformance')}>
               <p className="mb-3 text-xs">{t('briefMethod')}</p>
-              {rows(['subject', 'visit', 'uploads', 'intent', 'renders', 'newbuyers'], s.briefs || [])}
+              {rows(['subject', 'visit', 'uploads', 'intent', 'renders', 'newbuyers'], [...industryRows, ...segments.values()])}
             </Panel>
             <Panel title={t('playbooks')}>
               {rows(['subject', 'total', 'users', 'remixes', 'renders', 'payers'], s.content || [])}
@@ -822,6 +835,7 @@ function Desk({ params }: { params: string }) {
             </div>
           </>
         );
+      }
       case 'audit':
         return (
           <Panel title={t('audit')}>
