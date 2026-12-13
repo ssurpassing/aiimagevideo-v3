@@ -375,7 +375,7 @@ const JA: V3ExtraI18n = {
       'standard-monthly': [
         '毎月 3,000 クレジット（Nano Banana 3 約428枚 / Veo 3.1 Lite 約176本）',
         'Kling 4.0・HappyWan・Seedream 5.5・GPT Image 2.6 など全モデル対応',
-        'バックグラウンドWebhook動画レンダリング + R2永久保存',
+        'バックグラウンドWebhook動画レンダリング + 動画を30日間保存',
         'マルチターン一貫性ワークフロー & バージョン比較',
       ],
       'pro-monthly': [
@@ -393,7 +393,7 @@ const JA: V3ExtraI18n = {
       'standard-yearly': [
         '年間 36,000 クレジットを一括付与（3,000/月 × 12ヶ月分）',
         '月換算 $40.83 — 年間 $98 お得',
-        '全フラッグシップ画像・4K動画モデル + R2永久アーカイブ',
+        '全フラッグシップ画像・4K動画モデル + 動画を30日間保存',
         'ブランド一貫性ワークフロー & バージョン履歴比較',
       ],
       'pro-yearly': [
@@ -547,7 +547,7 @@ const KO: V3ExtraI18n = {
       'standard-monthly': [
         '매월 3,000 크레딧 (Nano Banana 3 약 428장 / Veo 3.1 Lite 약 176편)',
         'Kling 4.0, HappyWan, Seedream 5.5, GPT Image 2.6 등 전체 모델 이용',
-        '백그라운드 Webhook 영상 렌더링 + R2 영구 클라우드 보관',
+        '백그라운드 Webhook 영상 렌더링 + 영상 30일 보관',
         '브랜드 일관성 멀티턴 워크플로우 및 버전 비교',
       ],
       'pro-monthly': [
@@ -565,7 +565,7 @@ const KO: V3ExtraI18n = {
       'standard-yearly': [
         '연간 36,000 크레딧 일괄 지급 (3,000/월 × 12개월)',
         '월 환산 $40.83 — 연간 $98 절약',
-        '전체 플래그십 이미지·4K 영상 모델 + R2 영구 보관',
+        '전체 플래그십 이미지·4K 영상 모델 + 영상 30일 보관',
         '브랜드 일관성 워크플로우 및 버전 히스토리 비교',
       ],
       'pro-yearly': [
@@ -719,7 +719,7 @@ const ES: V3ExtraI18n = {
       'standard-monthly': [
         '3,000 créditos/mes (~428 imágenes Nano Banana 3 o ~176 videos Veo 3.1 Lite)',
         'Acceso total a Kling 4.0, HappyWan, Seedream 5.5 y GPT Image 2.6',
-        'Renderizado de video en segundo plano + almacenamiento permanente R2',
+        'Renderizado de video en segundo plano + vídeos guardados 30 días',
         'Flujos de coherencia de marca y comparador de versiones',
       ],
       'pro-monthly': [
@@ -737,7 +737,7 @@ const ES: V3ExtraI18n = {
       'standard-yearly': [
         '36,000 créditos anuales al instante (3,000/mes × 12)',
         'Solo $40.83/mes pagado anualmente — ahorra $98 al año',
-        'Todos los modelos insignia de Imagen y Video 4K + archivo R2',
+        'Todos los modelos insignia de Imagen y Video 4K + vídeos guardados 30 días',
         'Flujos de coherencia de marca y comparación de versiones',
       ],
       'pro-yearly': [
@@ -891,7 +891,7 @@ const FR: V3ExtraI18n = {
       'standard-monthly': [
         '3 000 crédits/mois (~428 visuels Nano Banana 3 ou ~176 vidéos Veo 3.1 Lite)',
         'Accès complet à Kling 4.0, HappyWan, Seedream 5.5 et GPT Image 2.6',
-        'Rendu vidéo Webhook en arrière-plan + archive cloud R2 permanente',
+        'Rendu vidéo Webhook en arrière-plan + vidéos conservées 30 jours',
         'Cohérence de marque multi-tours et comparaison de versions',
       ],
       'pro-monthly': [
@@ -909,7 +909,7 @@ const FR: V3ExtraI18n = {
       'standard-yearly': [
         '36 000 crédits annuels crédités d’avance (3 000/mois × 12)',
         'Seulement $40.83/mois en annuel — économisez $98 par an',
-        'Tous les modèles phares Image & Vidéo 4K + archive R2',
+        'Tous les modèles phares Image & Vidéo 4K + vidéos conservées 30 jours',
         'Workflows de marque multi-tours et comparateur de versions',
       ],
       'pro-yearly': [

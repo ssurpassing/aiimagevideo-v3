@@ -163,7 +163,7 @@ export async function safeFetchPublicBuffer(
     }
 
     return {
-      buffer: Buffer.concat(chunks.map((c) => Buffer.from(c))),
+      buffer: Buffer.concat(chunks, received),
       contentType: res.headers.get('content-type') || 'application/octet-stream',
       finalUrl: safeUrl.toString(),
       status: res.status,

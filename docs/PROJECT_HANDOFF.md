@@ -23,12 +23,12 @@
 - **Multi-Scene Video Continuity & Free FFmpeg Stitcher**
   - Alpine Docker container ships with **`ffmpeg 9.1` & `ffprobe 9.1`**.
   - **Last-Frame Handoff (`POST /api/videos/extract-frame`)**: Extracts exact final JPG frame from any video, uploads to R2, and pins it as `first_frame` for Scene 2 continuity (triggered automatically on `延续下一个镜头` or 1-click `取尾帧续拍`).
-  - **Free Multi-Clip Stitcher (`POST /api/videos/stitch` + `VideoStitchModal.tsx`)**: Combine 2–8 video clips from the current board and `/assets`, reorder, choose `Hard Cut (0ms)` or `Crossfade (0.4s)`, auto-normalize resolution/30fps/48kHz audio (synthesizes silent track if missing), save permanently to R2 & `ai_task` (`costCredits: 0`, `model: 'ffmpeg-stitch'`).
+  - **Free Multi-Clip Stitcher (`POST /api/videos/stitch` + `VideoStitchModal.tsx`)**: Combine 2–8 video clips from the current board and `/assets`, reorder, choose `Hard Cut (0ms)` or `Crossfade (0.4s)`, auto-normalize resolution/30fps/48kHz audio (synthesizes silent track if missing), save with tiered retention to R2 & `ai_task` (`costCredits: 0`, `model: 'ffmpeg-stitch'`).
 - **26 Live Flagship Kie.ai Models + Webhook Engine**
   - 14 Image models (`Nano Banana 3`, `Nano Banana 2.1`, `Nano Banana Pro`, `Seedream 5.5`, `GPT Image 2.6 Flare/Eco`, `Kling Image 4.0`, `Flux 3 Klein`, `Flux Kontext Pro`, `Grok Image 2.0`, `Qwen Image 3.0 Pro`, `Ideogram V3`, `Recraft Remove BG`, `Topaz 4K Upscale`).
   - 12 Video models (`Veo 3.1 Lite`, `HappyWan`, `Kling 4.0 Reference/Keyframe`, `Kling O3 Omni`, `Gemini Omni 1.2 Flash`, `Wan 3.0 Video`, `MiniMax H3`, `Grok Video 1.5`, `LTX 2.5 Fast`, `Seedance 1.0 Pro Fast`, `PixVerse V6 Max`).
   - Single-source-of-truth parameter normalization & pricing (`normalizeMediaParams()` in `src/lib/ai/model-catalog.ts`).
-  - HMAC-signed Kie.ai `callBackUrl` (`/api/webhooks/kie`) + atomic status locking + permanent R2 mirroring for images and ≤45MB videos + automatic refund on failure.
+  - HMAC-signed Kie.ai `callBackUrl` (`/api/webhooks/kie`) + atomic status locking + R2 mirroring for images and tiered video retention (128 MiB per generated video) + automatic refund on failure.
 - **Assets Library (`/assets`) & Background Task Center (`TaskCenterBell.tsx`)**
   - Date-grouped gallery (`All / Image / Video / Favorites / References`), search, batch download, video stitcher entry, and 1-click last-frame next-shot launch.
   - Live `TopNav` credit balance refresh via `aiiv:credits-updated` event.
@@ -57,7 +57,7 @@
    - Test a live Stripe test/real checkout for a subscription & a one-time credit pack, confirming `checkout.session.completed` webhook credits arrive cleanly.
    - Test real multi-scene stitching end-to-end in the Studio UI (`取尾帧续拍` → Scene 2 → `✂ 拼接短片`).
 2. **Production Domain Cutover (`aiimagevideo.io`)** — ONLY when user gives explicit go-ahead:
-   - Point legacy Vercel project to `legacy.aiimagevideo.io` (optional fallback) and update `LEGACY_ORIGIN`.
+   - Keep both products online. Set `LEGACY_ORIGIN` to the existing product’s separate upstream URL during the V3 build. Both products use the same public domain. V3 routes take precedence, then the configured legacy path list. Never use the shared public URL as its own upstream.
    - Update `deploy/Caddyfile` & `deploy/.env` (`NEXT_PUBLIC_APP_URL=https://aiimagevideo.io`), rebuild `aiiv-app` so `robots.ts` & `layout.tsx` automatically switch from `noindex` to `index, follow`!
    - Point Cloudflare DNS `aiimagevideo.io` & `www.aiimagevideo.io` to `43.135.173.129`.
    - Add Google OAuth redirect URI `https://aiimagevideo.io/api/auth/callback/google` (already active for legacy) and confirm Stripe Webhook points to `https://aiimagevideo.io/api/payment/notify/stripe`.
@@ -130,3 +130,12 @@ npm run build
 - **Kie.ai callback not firing**: Check `NEXT_PUBLIC_APP_URL` in `/opt/aiimagevideo-v3/deploy/.env` and inspect `/admin/telemetry` for `kie-webhook` logs.
 - **Stripe renewal missed**: Check `/admin/billing` and Stripe Dashboard Webhook delivery logs pointing to `/api/payment/notify/stripe`.
 - **FFmpeg error**: Run `docker exec aiiv-app ffmpeg -version` to confirm Alpine `ffmpeg` is present.
+
+## Local release checks and maintenance
+
+- Use Node 22, `npm ci`, `npm run typecheck`, `npm test`, then `npm run build`. Tests use an in-memory PostgreSQL instance without app credentials.
+- Docker Compose enables `V3_MAINTENANCE=1` in the app. Every five minutes it checks inactive Kie tasks and removes expired objects under `v3/retained/` only. R2 credentials must allow listing the bucket and deleting these objects. Verify cleanup errors on the billing and telemetry screens.
+- Video retention is set at creation for generated and stitched media. Free accounts get 3 days, buyers of one-time packs get 7 days, active members get 30 days. Existing files outside the prefix and credit-pack expiry are unchanged.
+- Pending V3 images reach their final upstream check after 30 minutes, videos after 120 minutes. A failed settlement restores the original debit buckets without changing their expiry. Check the billing review lists (up to 50 rows per category) and Stripe delivery status before manual corrections.
+- Daily harvest uses the GitHub Actions secret `CRON_SECRET` and optional repository variable `V3_APP_URL`. It defaults to staging. Use a single scheduler per deployment.
+- With both products online verify shared paths such as `/models`, asset URLs and APIs against the intended route owners before changing any public routing. Check the generated fallback list in `.next/routes-manifest.json`.

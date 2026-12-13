@@ -1,5 +1,7 @@
 'use client';
 
+import { studioRequestError, studioText } from '@/lib/i18n/ui-extra';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -76,11 +78,11 @@ export default function PricingPage() {
         return;
       }
       if (!res.ok || !data.checkoutUrl) {
-        throw new Error(data.error || 'Could not start Stripe checkout');
+        return setError(studioRequestError(locale, res.status, 'checkout'));
       }
       window.location.href = data.checkoutUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Checkout error');
+    } catch {
+      setError(studioText(locale, 'checkout'));
     } finally {
       setLoadingPlan(null);
     }
@@ -99,6 +101,7 @@ export default function PricingPage() {
           <h1 className="mt-3 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
             {tx.title}
           </h1>
+          <p className="mt-2 text-xs text-amber-800">{studioText(locale, 'retention')}</p>
           <p className="mx-auto mt-2.5 max-w-2xl text-sm text-[#5C584F]">{tx.subtitle}</p>
 
           {/* Monthly / Yearly Toggle + Quick Jump to Credit Packs */}

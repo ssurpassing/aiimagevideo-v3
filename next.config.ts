@@ -42,6 +42,7 @@ const LEGACY_SEO_PREFIXES = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  serverExternalPackages: ['ai', '@ai-sdk/provider-utils'],
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -53,7 +54,7 @@ const nextConfig: NextConfig = {
     ],
   },
   async rewrites() {
-    if (!LEGACY_ORIGIN) {
+    if (!LEGACY_ORIGIN || LEGACY_ORIGIN === process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '')) {
       return [];
     }
     return {

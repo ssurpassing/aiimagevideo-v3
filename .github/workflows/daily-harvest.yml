@@ -1,15 +1,22 @@
 name: Daily Playbook Knowledge Base Harvest
-
 on:
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
-
+concurrency: daily-playbook-harvest
 jobs:
-  trigger-harvest:
+  harvest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Trigger Production Playbook Harvest Endpoint
+      - name: Harvest V3 playbooks
+        env:
+          BASE_URL: ${{ vars.V3_APP_URL || 'https://v3.aiimagevideo.io' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -f -X GET "https://aiimagevideo.io/api/cron/harvest-playbooks" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+          test -n "$CRON_SECRET"
+          curl --fail --silent --show-error --max-time 480 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${BASE_URL%/}/api/cron/harvest-playbooks" |
+            jq -e 'select(.runId) | {runId, reposScanned, promptsFound, playbooksAdded}'
+        shell: bash

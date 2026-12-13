@@ -1,3 +1,4 @@
+import { studioText } from '@/lib/i18n/ui-extra';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -284,10 +285,7 @@ export default async function ModelDetailPage({
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <span>
-                  <strong>{isZh ? '异步回调归档：' : 'Background Webhook Archive: '}</strong>
-                  {isZh
-                    ? '提交后关闭网页也可自动完成并永久归档至「我的作品」'
-                    : 'Runs asynchronously in the background and archives automatically to My Assets'}
+                  {studioText(locale, 'archived')} {def.mediaType === 'video' && studioText(locale, 'retention')}
                 </span>
               </li>
             </ul>

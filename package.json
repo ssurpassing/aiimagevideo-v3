@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -p 3005",
     "typecheck": "tsc --noEmit",
-    "harvest": "tsx scripts/harvest-playbooks.ts"
+    "harvest": "tsx scripts/harvest-playbooks.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^2.0.67",
@@ -22,15 +23,16 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.543.0",
     "nanoid": "^5.1.6",
-    "next": "15.3.6",
+    "next": "15.5.29",
     "postgres": "^3.4.7",
-    "react": "19.2.1",
-    "react-dom": "19.2.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "stripe": "^18.5.0",
     "tailwind-merge": "^3.3.1",
     "zod": "^4.1.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.1.11",
     "@types/node": "^22.15.0",
     "@types/react": "^19.2.3",

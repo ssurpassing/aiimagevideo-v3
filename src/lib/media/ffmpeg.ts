@@ -171,6 +171,7 @@ export type StitchTransition = 'cut' | 'crossfade';
  */
 export async function stitchVideosToR2(params: {
   clipUrls: string[];
+  expiresAt: string;
   transition: StitchTransition;
 }): Promise<{
   videoUrl: string;
@@ -308,7 +309,7 @@ export async function stitchVideosToR2(params: {
       throw new Error('Stitched output video is empty');
     }
 
-    const key = `v3/stitched/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.mp4`;
+    const key = 'v3/retained/' + Date.parse(params.expiresAt) + '/' + crypto.randomUUID() + '.mp4';
     const uploaded = await uploadBufferToR2({
       body: outBytes,
       key,

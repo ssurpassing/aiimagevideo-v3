@@ -1,7 +1,9 @@
 import crypto from 'crypto';
-import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
-import { credit, subscription } from '@/lib/db/schema';
+import { aiTask, credit, subscription } from '@/lib/db/schema';
+
+type LedgerTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
 export function toCreditNum(value: string | number | null | undefined): number {
   const n = Number(value ?? 0);
@@ -76,8 +78,7 @@ export async function consumeUserCredits(params: {
   description: string;
   scene?: string;
   metadata?: Record<string, unknown>;
-}) {
-  const db = getDb();
+}, db: LedgerTx | ReturnType<typeof getDb> = getDb()) {
   const amount = Math.round(params.amount * 10000) / 10000;
   if (amount <= 0) throw new Error('Credit amount must be positive');
 
@@ -154,18 +155,18 @@ export async function grantUserCredits(params: {
   userEmail?: string;
   amount: number;
   validDays?: number;
+  expiresAt?: Date;
   scene: 'subscription' | 'renewal' | 'payment' | 'gift' | 'refund';
   description: string;
   orderNo?: string;
   subscriptionNo?: string;
-}) {
-  const db = getDb();
+}, db: LedgerTx | ReturnType<typeof getDb> = getDb()) {
   const now = new Date();
-  const expiresAt = params.validDays
+  const expiresAt = params.expiresAt ?? (params.validDays
     ? new Date(now.getTime() + params.validDays * 86_400_000)
-    : null;
+    : null);
   const id = crypto.randomUUID();
-  const txNo = `v3g_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+  const txNo = params.scene === 'renewal' && params.orderNo ? 'v3renew_' + params.orderNo : `v3g_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 
   await db.insert(credit).values({
     id,
@@ -186,4 +187,37 @@ export async function grantUserCredits(params: {
   });
 
   return { id, transactionNo: txNo };
+}
+
+// The receipt has zero balance. Restore the original grants with their own expiry.
+export async function failAndRefund(taskId: string, reason: string, db = getDb()) {
+  return db.transaction(async (tx) => {
+    const [task] = await tx.update(aiTask)
+      .set({ status: 'failed', errorMessage: reason, updatedAt: new Date() })
+      .where(and(eq(aiTask.id, taskId), inArray(aiTask.status, ['pending', 'processing'])))
+      .returning({ id: aiTask.id, user: aiTask.userId, debit: aiTask.creditId, cost: aiTask.costCredits });
+    if (!task) return false;
+    if (!task.cost) return true;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'credit:' + task.user}, 0))`);
+    const [debit] = await tx.select().from(credit).where(and(
+      eq(credit.id, task.debit || ''), eq(credit.userId, task.user), eq(credit.transactionType, 'consume')
+    ));
+    const parts: Array<{ creditId: string; amount: number }> = JSON.parse(debit?.consumedDetail || '[]');
+    if (toCreditNum(parts.reduce((sum, p) => sum + p.amount, 0)) !== task.cost)
+      throw new Error('Missing debit breakdown for ' + taskId);
+    for (const part of parts) {
+      const [restored] = await tx.update(credit).set({
+        remainingCredits: sql`${credit.remainingCredits} + ${part.amount}`, updatedAt: new Date(),
+      }).where(and(eq(credit.id, part.creditId), eq(credit.userId, task.user),
+        eq(credit.transactionType, 'grant'))).returning({ id: credit.id });
+      if (!restored) throw new Error('Missing original credit for ' + taskId);
+    }
+    await tx.insert(credit).values({
+      id: crypto.randomUUID(), userId: task.user, transactionNo: 'v3refund_' + taskId,
+      transactionType: 'grant', transactionScene: 'refund', credits: String(task.cost),
+      remainingCredits: '0', status: 'active', description: 'Refund ' + taskId,
+      metadata: JSON.stringify({ taskId, debitId: task.debit }),
+    });
+    return true;
+  });
 }

@@ -242,12 +242,12 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
     stepsEn: [
       'Upload your hero product photo and assign it as First Frame (and optionally a second photo as Last Frame).',
       'Let AI Creative Director convert your brief into timed camera choreography + foley sound scripts, or run Direct Video Generate.',
-      'Render in the background — even if you close the tab, Kie webhook callbacks permanently archive your MP4 into My Assets.',
+      'Render in the background — even if you close the tab, Kie webhook callbacks save your MP4 for a limited time into My Assets.',
     ],
     stepsZh: [
       '上传商品主图并设为「视频首帧」（可选配第二张图作为「视频尾帧」）。',
       '用 AI 创意总监自动编写带时间轴运镜与声效的脚本，或切换「直接生成」一步出片。',
-      '支持后台异步渲染与 Kie 回调永久归档到「我的作品」，关掉页面也不丢片。',
+      '支持后台异步渲染与 Kie 回调限时保存到「我的作品」，关掉页面也不丢片。',
     ],
     faqs: [
       {

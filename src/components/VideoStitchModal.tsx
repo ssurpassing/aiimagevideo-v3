@@ -1,5 +1,7 @@
 'use client';
 
+import { studioRequestError, studioText } from '@/lib/i18n/ui-extra';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
@@ -48,7 +50,6 @@ type StitchStrings = {
   stitchingBtn: string;
   needTwoClips: string;
   resultReady: string;
-  savedToAssets: string;
   downloadMp4: string;
   stitchAnother: string;
   addClip: string;
@@ -78,7 +79,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: '正在统一画幅并合成 MP4...',
     needTwoClips: '请至少添加 2 段视频片段',
     resultReady: '完整短片已合成完毕！',
-    savedToAssets: '已自动永久保存至「我的作品」与 R2 云端',
     downloadMp4: '下载完整 MP4',
     stitchAnother: '继续微调顺序再合成',
     addClip: '加入时间轴',
@@ -106,7 +106,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: 'Normalizing & stitching MP4...',
     needTwoClips: 'Select at least 2 video clips',
     resultReady: 'Your stitched commercial is ready!',
-    savedToAssets: 'Saved permanently to My Assets & R2 cloud storage',
     downloadMp4: 'Download Full MP4',
     stitchAnother: 'Adjust Sequence & Stitch Again',
     addClip: 'Add',
@@ -134,7 +133,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: '解像度・音声を統一して結合中...',
     needTwoClips: '2本以上のクリップを選択してください',
     resultReady: '結合動画が完成しました！',
-    savedToAssets: 'マイ作品およびR2クラウドに自動保存されました',
     downloadMp4: '完全版MP4をダウンロード',
     stitchAnother: '順番を調整して再結合',
     addClip: '追加',
@@ -162,7 +160,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: '영상 규격 통일 및 합치는 중...',
     needTwoClips: '최소 2개의 클립을 선택해 주세요',
     resultReady: '완성된 영상이 준비되었습니다!',
-    savedToAssets: '내 작품과 R2 클라우드에 영구 저장되었습니다',
     downloadMp4: '완성 MP4 다운로드',
     stitchAnother: '순서 수정 후 다시 합치기',
     addClip: '추가',
@@ -190,7 +187,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: 'Unificando y renderizando MP4...',
     needTwoClips: 'Selecciona al menos 2 clips',
     resultReady: '¡Tu video completo está listo!',
-    savedToAssets: 'Guardado permanentemente en Mis Obras y R2',
     downloadMp4: 'Descargar MP4 Completo',
     stitchAnother: 'Ajustar Orden y Unir Otra Vez',
     addClip: 'Añadir',
@@ -218,7 +214,6 @@ const STITCH_I18N: Record<Locale, StitchStrings> = {
     stitchingBtn: 'Assemblage MP4 en cours...',
     needTwoClips: 'Sélectionnez au moins 2 clips',
     resultReady: 'Votre vidéo complète est prête !',
-    savedToAssets: 'Enregistrée dans Mes Créations et sur R2',
     downloadMp4: 'Télécharger le MP4',
     stitchAnother: 'Modifier l’ordre et réassembler',
     addClip: 'Ajouter',
@@ -345,7 +340,7 @@ export function VideoStitchModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to stitch videos');
+      if (!res.ok) return setError(studioRequestError(locale, res.status, 'stitchError'));
       const done = {
         videoUrl: data.videoUrl as string,
         totalDurationSec: Number(data.totalDurationSec || estDuration),
@@ -356,8 +351,8 @@ export function VideoStitchModal({
         window.dispatchEvent(new CustomEvent('aiiv:tasks-updated'));
       }
       onStitched?.(done);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Stitch failed');
+    } catch {
+      setError(studioText(locale, 'stitchError'));
     } finally {
       setStitching(false);
     }
@@ -412,7 +407,7 @@ export function VideoStitchModal({
                 className="max-h-[52vh] w-full object-contain"
               />
             </div>
-            <p className="text-xs text-[#666259]">{tx.savedToAssets}</p>
+            <p className="text-xs text-[#666259]">{studioText(locale, 'saved')} · {studioText(locale, 'retention')}</p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <a
                 href={result.videoUrl}

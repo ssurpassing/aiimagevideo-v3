@@ -1,3 +1,4 @@
+import { videoExpiry } from '@/lib/storage/retention';
 import crypto from 'crypto';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -53,7 +54,9 @@ export async function POST(req: Request) {
       (body.title || '').trim() ||
       `Stitched Film (${clips.length} scenes)`;
 
+    const expiresAt = await videoExpiry(user.id);
     const stitched = await stitchVideosToR2({
+      expiresAt,
       clipUrls: clips.map((c) => c.url.trim()),
       transition,
     });
@@ -93,6 +96,7 @@ export async function POST(req: Request) {
       updatedAt: now,
       completedAt: now,
       taskResult: JSON.stringify({
+        expiresAt,
         mediaUrls: [stitched.videoUrl],
         imageUrls: [stitched.videoUrl],
       }),
@@ -103,6 +107,7 @@ export async function POST(req: Request) {
     return Response.json({
       taskId,
       videoUrl: stitched.videoUrl,
+      expiresAt,
       totalDurationSec: stitched.totalDurationSec,
       aspectRatio: stitched.aspectRatio,
       resolution,

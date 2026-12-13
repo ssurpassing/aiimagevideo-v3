@@ -1,4 +1,4 @@
-import { desc } from 'drizzle-orm';
+import { desc, sql } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { getSwrCached } from '@/lib/cache/server-cache';
 import { getDb } from '@/lib/db';
@@ -41,6 +41,31 @@ export async function GET(req: Request) {
           .limit(100),
       ]);
 
+      // Read-only reconciliation. Keep legacy orders and other products out of V3 counts.
+      const issues = await db.execute(sql`
+        (select 'uncredited' as kind, o.order_no as ref, o.created_at as at
+          from "order" o where o.status = 'paid' and o.credits_amount > 0
+          and left(o.order_no, 6) = 'v3ord_' and not exists
+            (select 1 from credit c where c.order_no = o.order_no and c.transaction_type = 'grant')
+          order by o.created_at desc limit 50)
+        union all
+        (select 'refunds', t.id, t.created_at from ai_task t
+          where t.scene = 'v3-studio' and t.status = 'failed' and t.cost_credits > 0
+          and not exists (select 1 from credit c where c.transaction_no = 'v3refund_' || t.id
+            or (c.user_id = t.user_id and c.transaction_scene = 'refund'
+                and c.description like '%(' || left(t.id, 8) || ')'))
+          order by t.created_at desc limit 50)
+        union all
+        (select 'stalled', id, created_at from ai_task
+          where scene = 'v3-studio' and status in ('pending','processing')
+            and created_at < now() - case when media_type = 'video' then interval '120 minutes' else interval '30 minutes' end
+          order by created_at limit 50)
+      `);
+      const [storage] = await db.execute(sql`
+        select count(*)::int as errors from v3_system_event
+        where source in ('r2-cleanup','r2-mirror') and created_at > now() - interval '24 hours'
+      `);
+
       const activeSubs = subscriptions.filter((s) => s.status === 'active');
       const mrrCents = activeSubs.reduce((sum, s) => {
         const amt = s.amount || 0;
@@ -48,6 +73,8 @@ export async function GET(req: Request) {
       }, 0);
 
       return {
+        issues,
+        storageErrors: storage.errors,
         summary: {
           activeCount: activeSubs.length,
           mrrCents,

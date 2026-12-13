@@ -1,5 +1,7 @@
 'use client';
 
+import { studioText } from '@/lib/i18n/ui-extra';
+
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,7 +23,7 @@ import { getV3ExtraI18n } from '@/lib/i18n/v3-i18n';
 import type { PlaybookCardData } from '@/components/VisualAgentBoard';
 
 type HeroCase = {
-  id: string;
+  id: 'matcha' | 'speaker' | 'poster';
   tabEn: string;
   tabZh: string;
   slug: string;
@@ -206,6 +208,11 @@ export function LandingPage({
   const activeCase =
     HERO_CASES.find((c) => c.id === activeCaseId) || HERO_CASES[0];
 
+  const translated = !isZh && locale !== 'en';
+  const example = (field: 'Title' | 'Why' | 'Task' | 'Set') =>
+    studioText(locale, `${activeCase.id}${field}`);
+  const quickKeys = ['matcha', 'speaker', 'poster', 'portrait'] as const;
+
   const filteredShowcase = useMemo(() => {
     if (activeVertical === 'all') return flagshipPlaybooks;
     return flagshipPlaybooks.filter((p) => p.vertical === activeVertical);
@@ -291,16 +298,16 @@ export function LandingPage({
               <span className="text-[11px] font-semibold text-[#7A756A]">
                 {t.landing.tryBrief}
               </span>
-              {QUICK_CHIPS.map((chip) => (
+              {QUICK_CHIPS.map((chip, i) => (
                 <button
                   key={chip.labelEn}
                   type="button"
                   onClick={() =>
-                    launchMission(isZh ? chip.missionZh : chip.missionEn)
+                    launchMission(translated ? studioText(locale, `${quickKeys[i]}Task`) : isZh ? chip.missionZh : chip.missionEn)
                   }
                   className="rounded-full border border-[#DFDCD2] bg-white/90 px-3 py-1 text-[11.5px] font-semibold text-[#4E4A42] transition hover:border-[#141413] hover:text-[#141413]"
                 >
-                  {isZh ? chip.labelZh : chip.labelEn}
+                  {translated ? studioText(locale, `${quickKeys[i]}Title`) : isZh ? chip.labelZh : chip.labelEn}
                 </button>
               ))}
             </div>
@@ -320,7 +327,7 @@ export function LandingPage({
                   aiimagevideo.io/studio
                 </span>
                 <span className="hidden text-xs font-bold text-[#141413] sm:inline">
-                  {isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
+                  {translated ? example('Title') : isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
                 </span>
               </div>
 
@@ -338,7 +345,7 @@ export function LandingPage({
                           : 'text-[#5C584F] hover:text-[#141413]'
                       }`}
                     >
-                      {isZh ? c.tabZh : c.tabEn}
+                      {translated ? studioText(locale, `${c.id}Title`) : isZh ? c.tabZh : c.tabEn}
                     </button>
                   );
                 })}
@@ -353,10 +360,10 @@ export function LandingPage({
                   <div className="rounded-xl border border-[#E7E4DC] bg-white p-3">
                     <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#9A6700]">
                       <Target className="h-3.5 w-3.5" />
-                      {isZh ? '01 · 用户任务输入' : '01 · User Visual Brief'}
+                      {studioText(locale, 'input')}
                     </div>
                     <p className="text-xs font-semibold leading-relaxed text-[#141413]">
-                      “{isZh ? activeCase.briefZh : activeCase.briefEn}”
+                      “{translated ? example('Task') : isZh ? activeCase.briefZh : activeCase.briefEn}”
                     </p>
                   </div>
 
@@ -364,14 +371,14 @@ export function LandingPage({
                     <div className="mb-2 flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#141413]">
                         <Lightbulb className="h-3.5 w-3.5 text-[#CA8A04]" />
-                        {isZh ? '02 · Agent 策略简报卡' : '02 · Strategy Tear-Sheet'}
+                        {studioText(locale, 'strategy')}
                       </span>
                       <span className="rounded bg-[#FEF9E7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#9A6700]">
                         {activeCase.model}
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed text-[#4E4A42]">
-                      {isZh ? activeCase.whyZh : activeCase.whyEn}
+                      {translated ? example('Why') : isZh ? activeCase.whyZh : activeCase.whyEn}
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -390,18 +397,16 @@ export function LandingPage({
                     </div>
 
                     <div className="mt-3 border-t border-[#F1EFE8] pt-2.5 font-mono text-[10.5px] text-[#666259]">
-                      {isZh ? activeCase.formulaZh : activeCase.formulaEn}
+                      {translated ? ['Bento · 2K', 'Hasselblad · 80mm f/4', 'HEX · #E8B322'][HERO_CASES.indexOf(activeCase)] : isZh ? activeCase.formulaZh : activeCase.formulaEn}
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-[#E7E4DC] bg-white p-3">
                     <div className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#666259]">
-                      {isZh
-                        ? '03 · 自动编排 3 套可执行方向'
-                        : '03 · 3 Parallel Art Directions Ready to Render'}
+                      {studioText(locale, 'directions')}
                     </div>
                     <ul className="space-y-1.5 text-xs text-[#2B2924]">
-                      {(isZh
+                      {(translated ? example('Set').split('/') : isZh
                         ? activeCase.deliverablesZh
                         : activeCase.deliverablesEn
                       ).map((line, i) => (
@@ -426,13 +431,13 @@ export function LandingPage({
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#141413] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#2A2A26]"
                   >
                     <Wand2 className="h-3.5 w-3.5 text-[#FACC15]" />
-                    {isZh ? '用这套模板启动画板' : 'Open This Board in Studio'}
+                    {studioText(locale, 'open')}
                   </Link>
                   <Link
                     href={`/playbooks/${activeCase.slug}`}
                     className="inline-flex items-center justify-center rounded-xl border border-[#DFDCD2] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413]"
                   >
-                    {isZh ? '看拆解' : 'Teardown'}
+                    {studioText(locale, 'teardown')}
                   </Link>
                 </div>
               </div>
@@ -441,7 +446,7 @@ export function LandingPage({
               <div className="relative overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#141413] lg:col-span-7">
                 <img
                   src={activeCase.image}
-                  alt={isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
+                  alt={translated ? example('Title') : isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
                   className="h-full max-h-[470px] w-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 text-white">
@@ -450,14 +455,14 @@ export function LandingPage({
                       2K STUDIO RENDER · {activeCase.ratio}
                     </span>
                     <p className="mt-1.5 text-xs font-semibold text-white/95">
-                      {isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
+                      {translated ? example('Title') : isZh ? activeCase.boardTitleZh : activeCase.boardTitleEn}
                     </p>
                   </div>
                   <Link
                     href={`/studio?playbook=${encodeURIComponent(activeCase.slug)}`}
                     className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-[#141413]"
                   >
-                    {isZh ? '复制同款方案' : 'Remix in Studio'}
+                    {studioText(locale, 'remixStudio')}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -488,34 +493,16 @@ export function LandingPage({
             {
               step: '01',
               icon: BookOpen,
-              titleEn: 'Daily-Harvested Playbook Brain',
-              titleZh: '每日自动进化的玩法知识库',
-              descEn:
-                'Every morning our pipeline scans top open-source Nano Banana prompt repositories, extracts optical/lighting structures, and turns them into searchable playbooks.',
-              descZh:
-                '每天定时扫描高星开源 Nano Banana 提示词库，自动提炼布光、构图、HEX 锁色与避坑公式，直接供给 Agent 检索。',
             },
             {
               step: '02',
               icon: Layers,
-              titleEn: 'Spatial Visual Project Board',
-              titleZh: 'Lovart 风格三区视觉画板',
-              descEn:
-                'Your Agent populates a Reference Moodboard, Strategy Tear-Sheet, and 3 distinct Concept Cards in parallel. Click any single card to refine lighting, ratio, or copy.',
-              descZh:
-                '拒绝刷屏气泡墙。参考灵感板、策略简报卡与 3 套差异化概念卡平铺展开，点击任意单卡即可让 Agent 定向微调。',
             },
             {
               step: '03',
               icon: Palette,
-              titleEn: '1-Click 2K Nano Banana Renders',
-              titleZh: '一键调用 Nano Banana 2K 成片',
-              descEn:
-                'Upload your real product photo to lock identity, then render directly inside any card with Nano Banana 2.1 or Pro. Planning & strategy boards are always free.',
-              descZh:
-                '上传产品实拍图即可锁定外观一致性，卡片内一键触发 Nano Banana 2.1 / Pro 2K 渲染。策划和方案迭代完全免费。',
             },
-          ].map((item) => {
+          ].map((item, index) => {
             const Icon = item.icon;
             return (
               <div
@@ -532,10 +519,10 @@ export function LandingPage({
                     </span>
                   </div>
                   <h3 className="font-display text-lg font-bold text-[#141413]">
-                    {isZh ? item.titleZh : item.titleEn}
+                    {studioText(locale, (['library','spatial','oneClick'] as const)[index])}
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-[#5C584F] sm:text-[13px]">
-                    {isZh ? item.descZh : item.descEn}
+                    {studioText(locale, (['libraryDesc','spatialDesc','oneClickDesc'] as const)[index])}
                   </p>
                 </div>
               </div>
@@ -831,27 +818,27 @@ export function LandingPage({
               <ul className="mt-2.5 space-y-2 font-medium">
                 <li>
                   <Link href="/use-cases/ecommerce-product-photography" className="hover:text-[#141413]">
-                    {isZh ? '电商商品主图' : 'Ecommerce Photography'}
+                    {studioText(locale, 'photo')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/use-cases/ai-commercial-video-ads" className="hover:text-[#141413]">
-                    {isZh ? 'AI 商业广告视频' : 'Commercial Video Ads'}
+                    {studioText(locale, 'ads')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/use-cases/bento-spec-infographics" className="hover:text-[#141413]">
-                    {isZh ? 'Bento 卖点信息图' : 'Bento Infographics'}
+                    {studioText(locale, 'bento')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/use-cases/brand-posters-typography" className="hover:text-[#141413]">
-                    {isZh ? '中英文品牌海报' : 'Brand Posters'}
+                    {studioText(locale, 'poster')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/use-cases/product-cutout-upscale" className="hover:text-[#141413]">
-                    {isZh ? '透明抠图与 4K 放大' : 'Cutout & 4K Upscale'}
+                    {studioText(locale, 'cutout')}
                   </Link>
                 </li>
               </ul>

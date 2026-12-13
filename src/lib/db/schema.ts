@@ -314,6 +314,7 @@ export const v3KbHarvestRun = pgTable('v3_kb_harvest_run', {
 });
 
 export type SessionGeneratedAsset = {
+  expiresAt?: string;
   id: string;
   taskId: string;
   imageUrl: string;

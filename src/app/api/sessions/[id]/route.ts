@@ -1,3 +1,4 @@
+import { isExpired } from '@/lib/storage/retention';
 import { and, asc, eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -46,7 +47,7 @@ export async function GET(
 
   const sessionTasks = userTasks.filter((t) => {
     const opts = safeJsonParse<Record<string, unknown>>(t.options, {});
-    return opts.sessionId === id;
+    return opts.sessionId === id && !isExpired(safeJsonParse<{ expiresAt?: string }>(t.taskResult, {}));
   });
 
   // Gently advance any in-flight tasks for this board so returning users get instant fresh state
@@ -99,7 +100,10 @@ export async function GET(
   });
 
   return Response.json({
-    session: sess,
+    session: {
+      ...sess,
+      generatedAssetsJson: sess.generatedAssetsJson.filter(asset => !isExpired(asset)),
+    },
     messages: msgs.map((m) => ({
       id: m.id,
       role: m.role,

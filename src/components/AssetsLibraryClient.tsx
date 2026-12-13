@@ -1,5 +1,7 @@
 'use client';
 
+import { studioRequestError, studioText } from '@/lib/i18n/ui-extra';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -33,6 +35,7 @@ type AssetItem = {
   id: string;
   mediaType: 'image' | 'video';
   mediaUrl: string;
+  expiresAt?: string;
   model: string;
   modelName: string;
   prompt: string;
@@ -224,16 +227,13 @@ export function AssetsLibraryClient({
           title: item.title,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit render');
+      if (!res.ok) return setNotice(studioRequestError(locale, res.status, 'retry'));
       window.dispatchEvent(new CustomEvent('aiiv:tasks-updated'));
       setNotice(
-        locale === 'zh'
-          ? '已提交后台重新生成！你可以在右上角铃铛任务中心实时查看进度。'
-          : 'Re-generation dispatched! Track live progress in the top-right Task Center bell.'
+        studioText(locale, 'track')
       );
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Submission failed');
+    } catch {
+      setNotice(studioText(locale, 'retry'));
     } finally {
       setRegenerating(false);
     }
@@ -250,15 +250,15 @@ export function AssetsLibraryClient({
       });
       const data = await res.json();
       if (!res.ok || !data.frameUrl) {
-        throw new Error(data.error || 'Failed to extract final frame');
+        return setNotice(studioRequestError(locale, res.status, 'extractFail'));
       }
       const mission =
         locale === 'zh'
           ? `我已经截取了上一镜「${item.title}」的精确最后一帧并锁为本次视频首帧，请紧接着规划无缝衔接的下一镜头（Scene 2），延续相同的光线、色调与产品动作节奏。`
           : `I extracted the exact final frame of "${item.title}" as our First Frame reference. Storyboard the seamless next shot (Scene 2) matching lighting, color grade, and motion tempo.`;
       window.location.href = `/studio?ref=${encodeURIComponent(data.frameUrl)}&mode=video&mission=${encodeURIComponent(mission)}`;
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Frame extraction failed');
+    } catch {
+      setNotice(studioText(locale, 'extractFail'));
     } finally {
       setExtractingNextShot(false);
     }
@@ -322,6 +322,7 @@ export function AssetsLibraryClient({
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#141413] sm:text-3xl">
             {a.title}
           </h1>
+          <p className="mt-2 text-xs text-amber-800">{studioText(locale, 'retention')}</p>
           <p className="mt-1 text-sm text-[#5C584F]">{a.subtitle}</p>
         </div>
 
@@ -572,7 +573,7 @@ export function AssetsLibraryClient({
                               e.stopPropagation();
                               void toggleFavorite(item);
                             }}
-                            aria-label="Toggle favorite"
+                            aria-label={studioText(locale, 'fav')}
                             className={`absolute right-2.5 top-2.5 rounded-full p-1.5 backdrop-blur-xs transition ${
                               item.favorite
                                 ? 'bg-rose-500 text-white'
@@ -589,6 +590,9 @@ export function AssetsLibraryClient({
                           <div className="truncate text-xs font-bold text-[#141413]">
                             {item.title}
                           </div>
+                          {item.expiresAt && <p className="mt-1 text-xs text-amber-800">
+                            {studioText(locale, 'expires')} {new Date(item.expiresAt).toLocaleString(htmlLang)}
+                          </p>}
                           <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[#7A756A]">
                             <span className="truncate">{item.modelName}</span>
                             <span className="shrink-0">
@@ -646,6 +650,7 @@ export function AssetsLibraryClient({
                     </h3>
                     <p className="mt-0.5 font-mono text-[11px] text-[#7A756A]">
                       {new Date(inspectAsset.createdAt).toLocaleString(htmlLang)}
+                      {inspectAsset.expiresAt && <> · {studioText(locale, 'expires')} {new Date(inspectAsset.expiresAt).toLocaleString(htmlLang)}</>}
                     </p>
                   </div>
                   <button

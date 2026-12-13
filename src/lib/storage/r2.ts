@@ -1,3 +1,5 @@
+import { expiredVideoKey } from './retention';
+import { logSystemEvent } from '@/lib/telemetry';
 import { AwsClient } from 'aws4fetch';
 import crypto from 'crypto';
 import { getRuntimeConfigs } from '@/lib/db';
@@ -22,7 +24,7 @@ export async function uploadBufferToR2(params: {
   const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
   const cleanKey = params.key.replace(/^\/+/, '');
   const putUrl = `${endpoint}/${bucket}/${cleanKey}`;
-  const bytes = params.body instanceof Buffer ? new Uint8Array(params.body) : params.body;
+  const bytes = params.body;
 
   const client = new AwsClient({
     accessKeyId,
@@ -32,9 +34,11 @@ export async function uploadBufferToR2(params: {
 
   const res = await client.fetch(putUrl, {
     method: 'PUT',
+    signal: AbortSignal.timeout(90_000),
     headers: {
       'Content-Type': params.contentType || 'application/octet-stream',
       'Content-Disposition': 'inline',
+      ...(cleanKey.startsWith('v3/retained/') ? { 'Cache-Control': 'private, no-store' } : {}),
       'Content-Length': String(bytes.byteLength),
     },
     body: bytes as BodyInit,
@@ -60,11 +64,12 @@ export async function mirrorRemoteImageToR2(
 export async function mirrorRemoteMediaToR2(
   remoteUrl: string,
   mediaType: 'image' | 'video',
-  prefix?: string
+  prefix?: string,
+  fileId?: string
 ): Promise<string> {
   const targetPrefix =
     prefix || (mediaType === 'video' ? 'v3/generated-videos' : 'v3/generated');
-  const maxBytes = mediaType === 'video' ? 45 * 1024 * 1024 : 20 * 1024 * 1024;
+  const maxBytes = mediaType === 'video' ? 128 * 1024 * 1024 : 20 * 1024 * 1024;
   const timeoutMs = mediaType === 'video' ? 45_000 : 20_000;
 
   try {
@@ -72,7 +77,7 @@ export async function mirrorRemoteMediaToR2(
       maxBytes,
       timeoutMs,
     });
-    if (buffer.byteLength === 0) return remoteUrl;
+    if (!buffer.byteLength) throw new Error('Empty media');
 
     const contentType =
       rawCt && rawCt !== 'application/octet-stream'
@@ -91,14 +96,43 @@ export async function mirrorRemoteMediaToR2(
             ? 'jpg'
             : 'png';
 
-    const key = `${targetPrefix}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    const key = targetPrefix + '/' + (fileId || crypto.randomUUID()) + '.' + ext;
     const uploaded = await uploadBufferToR2({
-      body: new Uint8Array(buffer),
+      body: buffer,
       key,
       contentType,
     });
-    return uploaded.ok && uploaded.url ? uploaded.url : remoteUrl;
-  } catch {
+    if (!uploaded.ok || !uploaded.url) throw new Error(uploaded.error || 'R2 upload failed');
+    return uploaded.url;
+  } catch (error) {
+    await logSystemEvent({ source: 'r2-mirror', level: 'error', message:
+      error instanceof Error ? error.message : 'Media copy failed', meta: { fileId, mediaType } });
+    // Studio tasks stay open for a retry. Optional image imports may use the source.
+    if (fileId) throw error;
     return remoteUrl;
   }
+}
+
+// Sorted expiry prefixes keep cleanup bounded, including abandoned uploads.
+// Never list or delete outside the V3 retained-video prefix.
+export async function purgeExpiredVideos(now = Date.now(), config?: Record<string, string>) {
+  const c = config ?? await getRuntimeConfigs();
+  if (!c.r2_bucket_name) return 0;
+  const client = new AwsClient({ accessKeyId: c.r2_access_key,
+    secretAccessKey: c.r2_secret_key, region: 'auto', service: 's3' });
+  const base = `https://${c.r2_account_id}.r2.cloudflarestorage.com/${c.r2_bucket_name}`;
+  const list = await client.fetch(base + '?list-type=2&prefix=v3%2Fretained%2F&max-keys=1000', { signal: AbortSignal.timeout(30_000) });
+  if (!list.ok) throw new Error('R2 list HTTP ' + list.status);
+  const xml = await list.text();
+  const keys = Array.from(xml.matchAll(/<Key>([^<]+)<\/Key>/g), m => m[1])
+    .filter(key => expiredVideoKey(key, now));
+  let failures = 0;
+  for (let i = 0; i < keys.length; i += 5) {
+    await Promise.all(keys.slice(i, i + 5).map(async key => {
+      const res = await client.fetch(base + '/' + key, { method: 'DELETE', signal: AbortSignal.timeout(15_000) });
+      if (!res.ok && res.status !== 404) failures++;
+    }));
+  }
+  if (failures) throw new Error('R2 deletes failed: ' + failures);
+  return keys.length;
 }

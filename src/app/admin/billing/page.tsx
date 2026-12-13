@@ -1,10 +1,14 @@
 'use client';
 
+import { studioText } from '@/lib/i18n/ui-extra';
+
 import { useEffect, useState } from 'react';
 import { Loader2, CreditCard, Receipt, Coins } from 'lucide-react';
 import { useLocale } from '@/components/LocaleProvider';
 
 type BillingResponse = {
+  issues: Array<{ kind: 'uncredited' | 'refunds' | 'stalled'; ref: string; at: string }>;
+  storageErrors: number;
   summary: {
     activeCount: number;
     mrrCents: number;
@@ -63,11 +67,15 @@ export default function AdminBillingPage() {
 
   useEffect(() => {
     fetch('/api/admin/billing')
-      .then((r) => r.json())
+      .then((r) => r.ok ? r.json() : null)
       .then(setData)
+      .catch(() => setData(null))
       .finally(() => setLoading(false));
   }, []);
 
+  if (!loading && !data) {
+    return <p role="alert">{studioText(locale, 'billingError')}</p>;
+  }
   if (loading || !data) {
     return (
       <div className="flex items-center justify-center py-20 text-xs text-[#666259]">
@@ -89,6 +97,20 @@ export default function AdminBillingPage() {
             : 'Track Stripe recurring subscriptions, checkout orders, and the FIFO credit ledger'}
         </p>
       </div>
+
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs">
+        <div className="flex flex-wrap gap-5">
+          {(['uncredited','refunds','stalled'] as const).map(kind => (
+            <details key={kind}>
+              <summary className="cursor-pointer">{studioText(locale, kind)} · {data.issues.filter(i => i.kind === kind).length}</summary>
+              {data.issues.filter(i => i.kind === kind).map(i => (
+                <div key={i.ref} className="mt-2 break-all font-mono">{i.ref} · {new Date(i.at).toLocaleString(locale)}</div>
+              ))}
+            </details>
+          ))}
+          <a href="/admin/telemetry">{studioText(locale, 'storageErrors')} · {data.storageErrors}</a>
+        </div>
+      </section>
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

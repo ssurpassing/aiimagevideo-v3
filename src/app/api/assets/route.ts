@@ -1,3 +1,4 @@
+import { isExpired } from '@/lib/storage/retention';
 import { desc, eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -44,6 +45,7 @@ export async function GET() {
       costCredits: number;
       sessionId?: string;
       favorite: boolean;
+      expiresAt?: string;
       createdAt: string;
     }> = [];
 
@@ -81,9 +83,11 @@ export async function GET() {
       if (r.status !== 'completed') continue;
 
       const parsedRes = safeJsonParse<{
+        expiresAt?: string;
         mediaUrls?: string[];
         imageUrls?: string[];
       }>(r.taskResult, {});
+      if (isExpired(parsedRes)) continue;
       const urls = parsedRes.mediaUrls || parsedRes.imageUrls || [];
       const mediaUrl = urls[0];
       if (!mediaUrl) continue;
@@ -116,6 +120,7 @@ export async function GET() {
         costCredits: r.costCredits,
         sessionId,
         favorite: Boolean(opts.favorite),
+        expiresAt: parsedRes.expiresAt,
         createdAt: (r.completedAt || r.createdAt).toISOString(),
       });
     }

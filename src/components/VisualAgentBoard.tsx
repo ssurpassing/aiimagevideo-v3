@@ -1,5 +1,14 @@
 'use client';
 
+import { studioText } from '@/lib/i18n/ui-extra';
+
+import { CardPoller, type CardRenderState } from './CardPoller';
+import {
+  type ConvertVideoDraft, type ServerBoardTask,
+  readActiveTabSessionId, writeActiveTabSessionId,
+  readBoardSnapshots, writeBoardSnapshot, deleteBoardSnapshot,
+  readEmptyDraft, writeEmptyDraft,
+} from '@/lib/studio/board-drafts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useChat } from '@ai-sdk/react';
@@ -118,23 +127,6 @@ export type VisualBoardPayload = {
   updatedAt?: string;
 };
 
-type CardRenderState = {
-  taskId?: string;
-  status:
-    | 'idle'
-    | 'submitting'
-    | 'processing'
-    | 'completed'
-    | 'failed'
-    | 'requires_auth'
-    | 'insufficient_credits';
-  mediaType?: 'image' | 'video';
-  imageUrl?: string;
-  error?: string;
-  model?: string;
-  costCredits?: number;
-};
-
 type WebCitation = {
   title: string;
   link: string;
@@ -156,152 +148,6 @@ type SessionSummary = {
 };
 
 type CanvasTab = 'concepts' | 'strategy' | 'references';
-
-type BoardLocalSnapshot = {
-  draftInput: string;
-  workflowMode?: WorkflowMode;
-  agentMode?: AgentMode;
-  preferredModel?: string;
-  preferredRatio?: string;
-  convertVideoCard?: ConvertVideoDraft | null;
-  cardModels: Record<string, string>;
-  cardPrompts: Record<string, string>;
-  cardResolutions: Record<string, string>;
-  cardDurations: Record<string, number>;
-  attachedUrls?: string[];
-  attachedRefs?: AttachedReference[];
-  cardVersions?: Record<string, CardVersion[]>;
-  cardActiveVersion?: Record<string, number>;
-  updatedAt: number;
-};
-
-type EmptyComposerDraft = {
-  text: string;
-  workflowMode?: WorkflowMode;
-  agentMode?: AgentMode;
-  preferredModel?: string;
-  preferredRatio?: string;
-  attachedRefs?: AttachedReference[];
-};
-
-type ConvertVideoDraft = {
-  cardId: string;
-  prevModelId: string;
-  motion: 'push' | 'orbit' | 'auto';
-};
-
-const BOARD_SNAPSHOTS_KEY = 'aiiv_v3_board_snapshots_v1';
-const EMPTY_DRAFT_KEY = 'aiiv_v3_empty_draft_v1';
-const ACTIVE_SESSION_STORAGE_KEY = 'aiiv_v3_active_session_v1';
-
-function readActiveTabSessionId(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeActiveTabSessionId(id: string | null) {
-  if (typeof window === 'undefined') return;
-  try {
-    if (!id) window.sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-    else window.sessionStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, id);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-type ServerBoardTask = {
-  id: string;
-  status: string;
-  cardId: string;
-  mediaType: 'image' | 'video';
-  model: string;
-  resolution?: string;
-  durationSec?: number;
-  prompt: string;
-  costCredits?: number;
-  mediaUrl?: string | null;
-  errorMessage?: string | null;
-  createdAt: string;
-};
-
-function readBoardSnapshots(): Record<string, BoardLocalSnapshot> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(BOARD_SNAPSHOTS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeBoardSnapshot(sid: string, snap: BoardLocalSnapshot) {
-  if (typeof window === 'undefined' || !sid) return;
-  try {
-    const all = readBoardSnapshots();
-    all[sid] = snap;
-    const entries = Object.entries(all).sort(
-      (a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0)
-    );
-    const trimmed = Object.fromEntries(entries.slice(0, 30));
-    window.localStorage.setItem(BOARD_SNAPSHOTS_KEY, JSON.stringify(trimmed));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-function deleteBoardSnapshot(sid: string) {
-  if (typeof window === 'undefined' || !sid) return;
-  try {
-    const all = readBoardSnapshots();
-    if (sid in all) {
-      delete all[sid];
-      window.localStorage.setItem(BOARD_SNAPSHOTS_KEY, JSON.stringify(all));
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function readEmptyDraft(): EmptyComposerDraft | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(EMPTY_DRAFT_KEY);
-    if (!raw) return null;
-    if (raw.trim().startsWith('{')) {
-      const parsed = JSON.parse(raw) as EmptyComposerDraft;
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    }
-    return { text: raw };
-  } catch {
-    return null;
-  }
-}
-
-function writeEmptyDraft(draft: EmptyComposerDraft | null) {
-  if (typeof window === 'undefined') return;
-  try {
-    const hasContent =
-      Boolean(draft?.text?.trim()) ||
-      Boolean(draft?.attachedRefs && draft.attachedRefs.length > 0) ||
-      draft?.workflowMode === 'direct' ||
-      draft?.agentMode === 'video' ||
-      (draft?.preferredModel && draft.preferredModel !== 'nano-banana-3') ||
-      (draft?.preferredRatio && draft.preferredRatio !== 'Auto');
-    if (draft && hasContent) {
-      window.localStorage.setItem(EMPTY_DRAFT_KEY, JSON.stringify(draft));
-    } else {
-      window.localStorage.removeItem(EMPTY_DRAFT_KEY);
-    }
-  } catch {
-    // ignore
-  }
-}
 
 function resolveInitialPlaybookPreset(pb?: PlaybookCardData | null): {
   agentMode: AgentMode;
@@ -476,60 +322,6 @@ const VISUAL_MISSIONS = [
   },
 ];
 
-function CardPoller({
-  taskId,
-  sessionId,
-  onResult,
-}: {
-  taskId: string;
-  sessionId: string;
-  onResult: (update: Partial<CardRenderState>) => void;
-}) {
-  useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const poll = async () => {
-      try {
-        const res = await fetch(
-          `/api/tasks/${encodeURIComponent(taskId)}?sessionId=${encodeURIComponent(sessionId)}`
-        );
-        const data = await res.json();
-        if (!active) return;
-
-        if (data.status === 'completed' && (data.mediaUrls?.[0] || data.imageUrls?.[0])) {
-          onResult({
-            status: 'completed',
-            mediaType: data.mediaType === 'video' ? 'video' : 'image',
-            imageUrl: data.mediaUrls?.[0] || data.imageUrls?.[0],
-            model: data.model,
-            costCredits: data.costCredits,
-          });
-          return;
-        }
-        if (data.status === 'failed') {
-          onResult({
-            status: 'failed',
-            error: data.errorMessage || 'Render failed (credits auto-refunded)',
-          });
-          return;
-        }
-      } catch {
-        // retry silently
-      }
-      if (active) timer = setTimeout(poll, 2600);
-    };
-
-    poll();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [taskId, sessionId, onResult]);
-
-  return null;
-}
-
 export function VisualAgentBoard({
   user,
   totalPlaybooksCount,
@@ -556,6 +348,18 @@ export function VisualAgentBoard({
 }) {
   const { locale, t } = useLocale();
   const isZh = locale === 'zh';
+  const starters = VISUAL_MISSIONS.map((m, i) => {
+    const translated = !isZh && locale !== 'en';
+    const preset = (['matcha', 'speaker', 'tea', 'portrait'] as const)[i];
+    const mission = i === 1 ? studioText(locale, 'speakerVideo')
+      : studioText(locale, `${preset}Task`) + (i === 3 ? ' ' + studioText(locale, 'portraitVideo') : '');
+    return {
+      image: m.image,
+      title: translated ? studioText(locale, `${preset}Title`) : isZh ? m.titleZh : m.titleEn,
+      tag: translated && i === 0 ? studioText(locale, 'photo') : isZh ? m.tagZh : m.tagEn,
+      mission: translated ? mission : isZh ? m.missionZh : m.missionEn,
+    };
+  });
   const ui = getExtraMessages(locale).studioUi;
   const s2 = getSprint2Messages(locale);
   const v3s = getV3ExtraI18n(locale).studioExtra;
@@ -657,12 +461,10 @@ export function VisualAgentBoard({
         setPreferredModel(def.id);
       }
       showToast(
-        isZh
-          ? `已将「${def.name}」设为你的默认${mediaType === 'video' ? '视频' : '生图'}模型`
-          : `Saved "${def.name}" as your default ${mediaType} model`
+        studioText(locale, 'defaultModel') + ' · ' + def.name
       );
     },
-    [agentMode, isZh, showToast]
+    [agentMode, locale, showToast]
   );
 
   const addAttachedRef = useCallback((url: string, role: ReferenceRole = 'subject') => {
@@ -694,9 +496,7 @@ export function VisualAgentBoard({
       if (!videoUrl || extractingFrameCardId) return null;
       setExtractingFrameCardId(cardId);
       showToast(
-        isZh
-          ? '正在截取视频最后一帧并锁定为下一镜首帧...'
-          : 'Extracting exact final frame as next shot First Frame...'
+        studioText(locale, 'extracting')
       );
       try {
         const res = await fetch('/api/videos/extract-frame', {
@@ -724,25 +524,21 @@ export function VisualAgentBoard({
           attachedReferences: nextRefs,
         };
         showToast(
-          isZh
-            ? '已截取尾帧并锁定为「视频首帧」，可直接生成无缝衔接镜头！'
-            : 'Exact final frame locked as First Frame for seamless continuity!'
+          studioText(locale, 'locked')
         );
         return frameUrl;
       } catch (err) {
         setGlobalNotice(
           err instanceof Error
             ? err.message
-            : isZh
-              ? '提取视频尾帧失败，请稍后重试'
-              : 'Failed to extract final frame'
+            : studioText(locale, 'extractFail')
         );
         return null;
       } finally {
         setExtractingFrameCardId(null);
       }
     },
-    [attachedRefs, extractingFrameCardId, isZh, showToast]
+    [attachedRefs, extractingFrameCardId, locale, showToast]
   );
 
   const imageModels = useMemo(
@@ -1102,11 +898,9 @@ export function VisualAgentBoard({
       const durationSec = isVid ? activeDef.defaultDurationSec : undefined;
       const directCard: BoardConceptCard = {
         cardId,
-        tag: isVid ? 'DIRECT VIDEO' : 'DIRECT IMAGE',
+        tag: studioText(locale, isVid ? 'video' : 'image'),
         title: text.length > 36 ? `${text.slice(0, 36)}…` : text,
-        rationale: isZh
-          ? `直接生成 · ${activeDef.name} (${aspectRatio} · ${resolution}${durationSec ? ` · ${durationSec}s` : ''})`
-          : `Direct Generate · ${activeDef.name} (${aspectRatio} · ${resolution}${durationSec ? ` · ${durationSec}s` : ''})`,
+        rationale: `${studioText(locale, 'direct')} · ${activeDef.name} (${aspectRatio} · ${resolution}${durationSec ? ' · ' + durationSec + 's' : ''})`,
         mediaType: activeDef.mediaType,
         model: activeDef.id,
         aspectRatio,
@@ -1126,15 +920,13 @@ export function VisualAgentBoard({
             boardTitle: directCard.title,
             vertical: isVid ? 'video' : 'direct',
             strategyBrief: {
-              executiveSummary: isZh
-                ? '直接生成模式已跳过前期策略阶段，可随时在左侧对话继续微调或拓展更多方向。'
-                : 'Direct Generate mode skipped upfront planning — chat on the left anytime to refine or expand.',
+              executiveSummary: studioText(locale, 'skip'),
               whyItWorks: directCard.rationale,
-              targetAudience: isZh ? '快速出片创作者' : 'Fast-turnaround creators',
+              targetAudience: studioText(locale, 'audience'),
               visualFormula: {
                 subject: text,
                 composition: aspectRatio,
-                lighting: isZh ? '模型自适应商业光影' : 'Model-native studio lighting',
+                lighting: studioText(locale, 'lighting'),
               },
               paletteHex: ['#141413', '#FACC15', '#F7F6F1'],
               requiredInputs: [],
@@ -1164,9 +956,7 @@ export function VisualAgentBoard({
         parts: [
           {
             type: 'text',
-            text: isZh
-              ? `⚡ 已为你启动 **直接生成**（${activeDef.name} · ${aspectRatio} · ${resolution}${durationSec ? ` · ${durationSec}s` : ''}），成品完成后会自动呈现在右侧卡片中。\n\n生成完成后，你可以直接点卡片下方的推荐按钮（如白底图、卖点图、转视频），或随时切回「AI 创意方案」继续聊。`
-              : `⚡ Dispatched **Direct Generate** (${activeDef.name} · ${aspectRatio} · ${resolution}${durationSec ? ` · ${durationSec}s` : ''}). Your output will appear in the top card on the right as soon as it finishes.`,
+            text: '⚡ ' + directCard.rationale + ' · ' + studioText(locale, 'sent'),
           },
         ],
       };
@@ -1211,9 +1001,7 @@ export function VisualAgentBoard({
     const modelDef = norm.def;
     if (!modelDef.supportsTextToMedia && attachedUrls.length === 0) {
       setGlobalNotice(
-        isZh
-          ? `${modelDef.name} 需要先上传一张参考图片才能生成`
-          : `${modelDef.name} requires a reference photo uploaded first`
+        modelDef.name + ' ' + studioText(locale, 'needRef')
       );
       refUploadInputRef.current?.click();
       return;
@@ -1247,7 +1035,7 @@ export function VisualAgentBoard({
           ...prev,
           [card.cardId]: {
             status: 'requires_auth',
-            error: isZh ? '请先登录后再消耗积分生成' : 'Please sign in to render with credits',
+            error: studioText(locale, 'login'),
           },
         }));
         return;
@@ -1257,12 +1045,12 @@ export function VisualAgentBoard({
           ...prev,
           [card.cardId]: {
             status: 'insufficient_credits',
-            error: data.error || (isZh ? '积分不足' : 'Insufficient credits'),
+            error: studioText(locale, 'credits'),
           },
         }));
         return;
       }
-      if (!res.ok) throw new Error(data.error || 'Submission failed');
+      if (!res.ok) throw new Error(data.error || studioText(locale, 'retry'));
 
       setCardRenders((prev) => ({
         ...prev,
@@ -1280,7 +1068,7 @@ export function VisualAgentBoard({
         ...prev,
         [card.cardId]: {
           status: 'failed',
-          error: err instanceof Error ? err.message : 'Generation failed',
+          error: err instanceof Error ? err.message : studioText(locale, 'retry'),
         },
       }));
       notifyTaskCenter();
@@ -1328,7 +1116,7 @@ export function VisualAgentBoard({
     const remaining = Math.max(0, 6 - attachedUrls.length);
     if (remaining === 0) {
       setGlobalNotice(
-        isZh ? '最多可同时固定 6 张参考图' : 'Maximum of 6 reference images pinned'
+        studioText(locale, 'pinLimit')
       );
       return;
     }
@@ -1344,9 +1132,7 @@ export function VisualAgentBoard({
         const data = await res.json();
         if (res.status === 401) {
           throw new Error(
-            isZh
-              ? '请先登录后上传参考图（支持拖拽 / Ctrl+V 粘贴传图）'
-              : 'Please sign in to upload reference images'
+            studioText(locale, 'uploadLogin')
           );
         }
         if (!res.ok) throw new Error(data.error || 'Upload failed');
@@ -1370,9 +1156,7 @@ export function VisualAgentBoard({
       setGlobalNotice(
         err instanceof Error
           ? err.message
-          : isZh
-            ? '上传参考图失败（需先登录）'
-            : 'Failed to upload reference image (sign in required)'
+          : studioText(locale, 'uploadFail')
       );
     } finally {
       setUploading(false);
@@ -1664,59 +1448,39 @@ export function VisualAgentBoard({
         const out = p.output as { count?: number } | undefined;
         items.push({
           label: done
-            ? isZh
-              ? `匹配 ${out?.count ?? 0} 套灵感案例`
-              : `Matched ${out?.count ?? 0} inspirations`
-            : isZh
-              ? '查找匹配灵感案例...'
-              : 'Finding curated inspiration...',
+            ? studioText(locale, 'inspirations') + ' · ' + (out?.count ?? 0)
+            : studioText(locale, 'inspire'),
           running: !done,
         });
       } else if (p.type === 'tool-web_search') {
         const out = p.output as { results?: WebCitation[] } | undefined;
         items.push({
           label: done
-            ? isZh
-              ? `全网调研 ${out?.results?.length ?? 0} 条来源`
-              : `Web search (${out?.results?.length ?? 0} sources)`
-            : isZh
-              ? '全网实时检索中...'
-              : 'Searching live web...',
+            ? studioText(locale, 'sources') + ' · ' + (out?.results?.length ?? 0)
+            : studioText(locale, 'search'),
           running: !done,
         });
       } else if (p.type === 'tool-image_search') {
         const out = p.output as { images?: WebInspirationImage[] } | undefined;
         items.push({
           label: done
-            ? isZh
-              ? `抓取 ${out?.images?.length ?? 0} 张参考图`
-              : `Pinned ${out?.images?.length ?? 0} web refs`
-            : isZh
-              ? '抓取灵感参考图...'
-              : 'Fetching visual refs...',
+            ? studioText(locale, 'webRefs') + ' · ' + (out?.images?.length ?? 0)
+            : studioText(locale, 'refs'),
           running: !done,
         });
       } else if (p.type === 'tool-publish_visual_board') {
         const out = p.output as VisualBoardPayload | undefined;
         items.push({
           label: done
-            ? isZh
-              ? `已在右侧生成 ${out?.conceptCards?.length ?? 3} 套方案`
-              : `Updated canvas (${out?.conceptCards?.length ?? 3} concepts)`
-            : isZh
-              ? '编排右侧方案与策略...'
-              : 'Composing canvas concepts...',
+            ? studioText(locale, 'concepts') + ' · ' + (out?.conceptCards?.length ?? 3)
+            : studioText(locale, 'compose'),
           running: !done,
         });
       } else if (p.type === 'tool-analyze_webpage') {
         items.push({
           label: done
-            ? isZh
-              ? '已拆解目标网页'
-              : 'Analyzed webpage'
-            : isZh
-              ? '正在解析网页...'
-              : 'Reading webpage...',
+            ? studioText(locale, 'analyzed')
+            : studioText(locale, 'reading'),
           running: !done,
         });
       }
@@ -2007,7 +1771,7 @@ export function VisualAgentBoard({
                     {(globalNotice.includes('登录') ||
                       globalNotice.toLowerCase().includes('sign in')) && (
                       <Link href="/sign-in" className="shrink-0 font-bold underline">
-                        {isZh ? '去登录 →' : 'Sign in →'}
+                        {studioText(locale, 'sign') + ' →'}
                       </Link>
                     )}
                   </div>
@@ -2019,7 +1783,7 @@ export function VisualAgentBoard({
                   <button
                     type="button"
                     onClick={handleClearPinnedTemplate}
-                    title={isZh ? '移除此参考模板' : 'Dismiss pinned template'}
+                    title={studioText(locale, 'dismiss')}
                     className="absolute right-3.5 top-3.5 rounded-lg p-1 text-[#7A5908] hover:bg-[#F3E1A0]/60 hover:text-[#141413]"
                   >
                     <X className="h-4 w-4" />
@@ -2044,8 +1808,8 @@ export function VisualAgentBoard({
                           <ImageIcon className="h-3 w-3" />
                         )}
                         {agentMode === 'video'
-                          ? `${isZh ? '视频模式' : 'VIDEO'} · ${getModelDefinition(preferredModel).name}`
-                          : `${isZh ? '图片模式' : 'IMAGE'} · ${getModelDefinition(preferredModel).name}`}
+                          ? `${studioText(locale, 'video')} · ${getModelDefinition(preferredModel).name}`
+                          : `${studioText(locale, 'image')} · ${getModelDefinition(preferredModel).name}`}
                       </span>
                     </div>
                     <div className="mt-1 text-base font-bold text-[#141413]">
@@ -2059,7 +1823,7 @@ export function VisualAgentBoard({
                     {remixVars && Object.keys(remixVars).length > 0 && (
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                         <span className="text-[10.5px] font-bold text-[#7A5908]">
-                          {isZh ? '已继承定制参数：' : 'Remix params:'}
+                          {studioText(locale, 'remix')}
                         </span>
                         {Object.entries(remixVars).map(([k, v]) => (
                           <span
@@ -2119,30 +1883,30 @@ export function VisualAgentBoard({
                   <span className="text-xs text-[#8A8579]">{t.studio.startersHint}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {VISUAL_MISSIONS.map((m) => (
+                  {starters.map((m) => (
                     <button
                       type="button"
-                      key={m.titleEn}
-                      onClick={() => dispatchMission(isZh ? m.missionZh : m.missionEn)}
+                      key={m.image}
+                      onClick={() => dispatchMission(m.mission)}
                       className="studio-card group flex flex-col overflow-hidden rounded-2xl text-left"
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EFECE4]">
                         <img
                           src={m.image}
-                          alt={isZh ? m.titleZh : m.titleEn}
+                          alt={m.title}
                           loading="lazy"
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                         <span className="absolute left-3 top-3 rounded-full bg-[#141413]/85 px-2.5 py-1 text-[10.5px] font-semibold text-[#FACC15] backdrop-blur-xs">
-                          {isZh ? m.tagZh : m.tagEn}
+                          {m.tag}
                         </span>
                       </div>
                       <div className="flex flex-1 flex-col p-4">
                         <h3 className="text-sm font-bold leading-snug text-[#141413] group-hover:text-[#9A6700]">
-                          {isZh ? m.titleZh : m.titleEn}
+                          {m.title}
                         </h3>
                         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#666259]">
-                          {isZh ? m.missionZh : m.missionEn}
+                          {m.mission}
                         </p>
                         <div className="mt-auto pt-3 text-[11px] font-bold text-[#141413]">
                           {t.studio.launchCard}
@@ -2300,7 +2064,7 @@ export function VisualAgentBoard({
                       {isLastMsg && isRunning && !text && reasoning && (
                         <div className="rounded-xl border border-[#F3E1A0] bg-[#FEFCE8]/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-[#7A5908]">
                           <span className="font-bold">
-                            {isZh ? '思考中：' : 'Thinking: '}
+                            {studioText(locale, 'thinking')}
                           </span>
                           {reasoning.slice(-130)}
                         </div>
@@ -2326,7 +2090,7 @@ export function VisualAgentBoard({
               {isRunning && messages[messages.length - 1]?.role === 'user' && (
                 <div className="flex items-center gap-2 pl-8 text-xs text-[#666259]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CA8A04]" />
-                  <span>{isZh ? 'AI 创意总监正在思考...' : 'AI Director is thinking...'}</span>
+                  <span>{studioText(locale, 'director')}</span>
                 </div>
               )}
 
@@ -2420,7 +2184,7 @@ export function VisualAgentBoard({
                     {(globalNotice.includes('登录') ||
                       (error?.message || '').toLowerCase().includes('sign in')) && (
                       <Link href="/sign-in" className="shrink-0 font-bold underline">
-                        {isZh ? '去登录' : 'Sign in'}
+                        {studioText(locale, 'sign')}
                       </Link>
                     )}
                   </div>
@@ -2494,7 +2258,7 @@ export function VisualAgentBoard({
                     type="button"
                     onClick={() => setStitchModalOpen(true)}
                     className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-[#E5C968] bg-[#FEFCE8] px-2.5 py-1.5 text-[11.5px] font-bold text-[#7A5908] transition hover:border-[#141413] hover:bg-[#141413] hover:text-[#FACC15]"
-                    title={isZh ? '免费拼接多段视频为完整短片' : 'Stitch multiple video scenes into one MP4 (Free)'}
+                    title={studioText(locale, 'stitch')}
                   >
                     <Scissors className="h-3.5 w-3.5" />
                     <span>{v3s.stitchFilm}</span>
@@ -2702,9 +2466,7 @@ export function VisualAgentBoard({
                                       }
                                       className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2.5 py-1 text-[10.5px] font-bold text-[#FACC15] backdrop-blur-xs transition hover:bg-black disabled:opacity-60"
                                       title={
-                                        isZh
-                                          ? '提取此视频最后一帧并锁为下一镜首帧'
-                                          : 'Extract final frame as First Frame for next shot'
+                                        studioText(locale, 'frame')
                                       }
                                     >
                                       {extractingFrameCardId === card.cardId ? (
@@ -2727,7 +2489,7 @@ export function VisualAgentBoard({
                                         type="button"
                                         onClick={() => setLightboxUrl(renderState.imageUrl!)}
                                         className="rounded-lg bg-black/70 p-1.5 text-white backdrop-blur-xs hover:bg-black"
-                                        title={isZh ? '全屏查看' : 'Fullscreen'}
+                                        title={studioText(locale, 'fullscreen')}
                                       >
                                         <Maximize2 className="h-3.5 w-3.5" />
                                       </button>
@@ -2737,7 +2499,7 @@ export function VisualAgentBoard({
                                         target="_blank"
                                         rel="noreferrer"
                                         className="rounded-lg bg-black/70 p-1.5 text-white backdrop-blur-xs hover:bg-black"
-                                        title={isZh ? '下载原图' : 'Download'}
+                                        title={studioText(locale, 'download')}
                                       >
                                         <Download className="h-3.5 w-3.5" />
                                       </a>
@@ -2748,7 +2510,7 @@ export function VisualAgentBoard({
                                       className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-lg bg-white/92 px-2.5 py-1 text-[11px] font-bold text-[#141413] shadow-xs hover:bg-white"
                                     >
                                       <RefreshCw className="h-3 w-3 text-[#CA8A04]" />
-                                      {isZh ? '设为参考图继续延展' : 'Pin as Ref / I2V'}
+                                      {studioText(locale, 'pin')}
                                     </button>
                                   </>
                                 )
@@ -2758,22 +2520,12 @@ export function VisualAgentBoard({
                                   <Loader2 className="mb-3 h-8 w-8 animate-spin text-[#CA8A04]" />
                                   <div className="text-xs font-bold text-[#141413]">
                                     {activeModelDef.name}{' '}
-                                    {isVideoCard
-                                      ? isZh
-                                        ? `正在渲染 ${activeResolution} 视频...`
-                                        : `rendering ${activeResolution} video...`
-                                      : isZh
-                                        ? `正在生成 ${activeResolution} 成品...`
-                                        : `rendering ${activeResolution}...`}
+                                    {studioText(locale, 'rendering')} {activeResolution}…
                                   </div>
                                   <p className="mt-1 text-[11px] text-[#7A756A]">
                                     {isVideoCard
-                                      ? isZh
-                                        ? '约 35–90 秒，完成后自动在此播放'
-                                        : '~35–90s, autoplays here when ready'
-                                      : isZh
-                                        ? '约 10–25 秒，完成后自动呈现在此'
-                                        : '~10–25s, appears right here'}
+                                      ? studioText(locale, 'shortVideo')
+                                      : studioText(locale, 'shortImage')}
                                   </p>
                                 </div>
                               ) : (
@@ -3259,9 +3011,7 @@ export function VisualAgentBoard({
                               {/* Legacy Model Upgrade Notice on Historical Boards */}
                               {migratedFromLegacy && (
                                 <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-3 py-1.5 text-[10.5px] text-[#5C584F]">
-                                  {isZh
-                                    ? `原模型 (${card.model}) 已升级，当前自动使用 ${activeModelDef.name}（${activeResolution}${activeDuration ? ` · ${activeDuration}s` : ''}）`
-                                    : `Legacy model (${card.model}) upgraded automatically to ${activeModelDef.name} (${activeResolution}${activeDuration ? ` · ${activeDuration}s` : ''})`}
+                                  {studioText(locale, 'upgrade')} · {card.model} → {activeModelDef.name} ({activeResolution}{activeDuration ? ' · ' + activeDuration + 's' : ''})
                                 </div>
                               )}
 
@@ -3521,7 +3271,7 @@ export function VisualAgentBoard({
                     <div className="flex h-64 flex-col items-center justify-center rounded-3xl border border-dashed border-[#DFDCD2] bg-white p-8 text-center">
                       <Loader2 className="mb-2 h-6 w-6 animate-spin text-[#CA8A04]" />
                       <p className="text-xs font-semibold text-[#5C584F]">
-                        {isZh ? '正在整理视觉策略简报...' : 'Generating strategy brief...'}
+                        {studioText(locale, 'brief')}
                       </p>
                     </div>
                   ) : (
@@ -3694,7 +3444,7 @@ export function VisualAgentBoard({
                           </button>
                           <div className="flex items-center justify-between border-t border-[#EFECE4] bg-[#FAF9F5] px-3 py-2">
                             <span className="text-[10.5px] font-semibold text-[#666259]">
-                              {isZh ? '参考用途' : 'Purpose'}
+                              {studioText(locale, 'purpose')}
                             </span>
                             <select
                               value={refItem.role}
@@ -3765,7 +3515,7 @@ export function VisualAgentBoard({
                             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 text-white">
                               <div className="flex items-center justify-between text-[10px]">
                                 <span className="font-mono font-bold text-[#FACC15]">
-                                  {pb.qualityScore} {isZh ? '分' : 'pts'}
+                                  {pb.qualityScore} {studioText(locale, 'points')}
                                 </span>
                                 <ExternalLink className="h-3 w-3 opacity-80" />
                               </div>
@@ -3841,9 +3591,7 @@ export function VisualAgentBoard({
           onClose={() => setStitchModalOpen(false)}
           onStitched={(res) => {
             showToast(
-              isZh
-                ? `完整短片「${res.title}」(${res.totalDurationSec}s) 已合成并存入我的作品！`
-                : `Stitched "${res.title}" (${res.totalDurationSec}s) and saved to My Assets!`
+              studioText(locale, 'saved') + ' · ' + res.title + ' (' + res.totalDurationSec + 's)'
             );
           }}
         />

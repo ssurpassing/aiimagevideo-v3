@@ -52,7 +52,7 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
       '每月 900 积分（约可生成 128 张 Nano Banana 3 2K 大图或 52 条 Veo 3.1 Lite 视频）',
       'AI 创意总监不限次对话策划、全网调研与灵感广场做同款',
       '支持直接生成 + 参考图用途锁定（主体 / 风格 / 视频首尾帧）',
-      '2K/4K/8K 无水印商用下载与「我的作品」永久资产库',
+      '2K/4K/8K 无水印商用下载与「我的作品」资产库',
     ],
   },
   {
@@ -72,13 +72,13 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
     features: [
       '3,000 monthly credits (~428 Nano Banana 3 2K visuals or ~176 Veo 3.1 Lite videos)',
       `Full access to all ${MODEL_COUNTS.total} flagship models incl. Kling 4.0, HappyWan, Seedream 5.5 & GPT Image 2.6`,
-      'Background Webhook video rendering + permanent R2 cloud storage',
+      'Background Webhook video rendering + 30-day video storage',
       'Multi-turn brand & product consistency workflows + version comparison',
     ],
     featuresZh: [
       '每月 3,000 积分（约可生成 428 张 Nano Banana 3 2K 大图或 176 条 Veo 3.1 Lite 视频）',
       `畅享全部 ${MODEL_COUNTS.total} 款最新旗舰模型（含 Kling 4.0、HappyWan、Seedream 5.5、GPT Image 2.6）`,
-      '后台异步 Webhook 视频渲染 + 永久 R2 云端存档',
+      '后台异步 Webhook 视频渲染 + 视频保留 30 天',
       '多轮品牌/商品视觉一致性工作流与多版本拖动对比',
     ],
   },
@@ -135,7 +135,7 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
       '一次性发放 10,800 积分（相当于每月 900 积分 × 12，全年通用有效）',
       '折合仅 $12.50 / 月，比月付立省 $30 / 年',
       'AI 创意总监不限次策划、直接生成与参考图角色锁定',
-      '2K/4K/8K 无水印商用下载与「我的作品」永久资产库',
+      '2K/4K/8K 无水印商用下载与「我的作品」资产库',
     ],
   },
   {
@@ -157,13 +157,13 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
     features: [
       '36,000 yearly credits granted upfront (3,000/mo × 12, valid 365 days)',
       'Only $40.83/mo billed annually — save $98 every year',
-      `Full access to all ${MODEL_COUNTS.total} flagship Image & 4K Video models with permanent R2 archive`,
+      `Full access to all ${MODEL_COUNTS.total} flagship Image & 4K Video models with 30-day video storage`,
       'Multi-turn brand consistency workflows + version history comparison',
     ],
     featuresZh: [
       '一次性发放 36,000 积分（相当于每月 3,000 积分 × 12，旺季随心用不浪费）',
       '折合仅 $40.83 / 月，比月付立省 $98 / 年',
-      `畅享全部 ${MODEL_COUNTS.total} 款生图与 4K 视频模型 + 永久 R2 云端存档`,
+      `畅享全部 ${MODEL_COUNTS.total} 款生图与 4K 视频模型 + 视频保留 30 天`,
       '多轮品牌视觉一致性工作流与多版本对比恢复',
     ],
   },

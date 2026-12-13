@@ -9,6 +9,6 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Stripe webhook failed';
     console.error('[v3/stripe-webhook]', err);
-    return Response.json({ error: msg }, { status: 400 });
+    return Response.json({ error: 'Webhook failed' }, { status: /signature/i.test(msg) ? 400 : 500 });
   }
 }

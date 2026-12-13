@@ -1,3 +1,4 @@
+import { isExpired } from '@/lib/storage/retention';
 import { desc, eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -59,6 +60,7 @@ export async function GET() {
     const tasks = rows.map((r) => {
       const opts = safeJsonParse<Record<string, unknown>>(r.options, {});
       const parsedRes = safeJsonParse<{
+        expiresAt?: string;
         mediaUrls?: string[];
         imageUrls?: string[];
       }>(r.taskResult, {});
@@ -98,7 +100,7 @@ export async function GET() {
           typeof opts.sessionId === 'string' ? opts.sessionId : undefined,
         cardId: typeof opts.cardId === 'string' ? opts.cardId : undefined,
         costCredits: r.costCredits,
-        mediaUrl: mediaUrls[0] || null,
+        mediaUrl: isExpired(parsedRes) ? null : mediaUrls[0] || null,
         errorMessage: polled?.errorMessage || r.errorMessage || null,
         createdAt: r.createdAt.toISOString(),
         completedAt: r.completedAt ? r.completedAt.toISOString() : null,

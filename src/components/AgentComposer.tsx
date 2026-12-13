@@ -1,5 +1,7 @@
 'use client';
 
+import { studioText } from '@/lib/i18n/ui-extra';
+
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -495,15 +497,7 @@ export function AgentComposer({
             <div className="flex items-center gap-2 text-[#7A5908]">
               <ImagePlus className="h-4 w-4 shrink-0 text-[#CA8A04]" />
               <span>
-                {isZh ? (
-                  <>
-                    <strong>{activeModel.name}</strong> 需要先上传 1 张参考图片才能生成
-                  </>
-                ) : (
-                  <>
-                    <strong>{activeModel.name}</strong> requires a reference photo before generating
-                  </>
-                )}
+                <strong>{activeModel.name}</strong> {studioText(locale, 'needRef')}
               </span>
             </div>
             <button
@@ -513,7 +507,7 @@ export function AgentComposer({
               className="inline-flex items-center gap-1 rounded-lg bg-[#141413] px-3 py-1.5 text-[11px] font-bold text-[#FACC15] hover:bg-[#2A2A26] disabled:opacity-50"
             >
               <ImagePlus className="h-3 w-3" />
-              {isZh ? '＋ 上传参考图' : '+ Upload Image'}
+              {studioText(locale, 'upload')}
             </button>
           </div>
         )}
@@ -556,9 +550,7 @@ export function AgentComposer({
             }}
             placeholder={
               canSubmitUtilityNoPrompt
-                ? isZh
-                  ? `已就绪！可直接点击右下角按钮运行 ${activeModel.name}（也可补充可选说明）...`
-                  : `Ready! Click Generate to run ${activeModel.name} (optional note)...`
+                ? activeModel.name + ' · ' + studioText(locale, 'ready')
                 : isSidebar
                   ? selectedCard
                     ? `${ui.refiningCard} ${selectedCard.title}`
@@ -589,9 +581,7 @@ export function AgentComposer({
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
               title={
-                isZh
-                  ? '上传参考图（也支持拖拽或 Ctrl+V 粘贴）'
-                  : 'Attach reference image (or drag & drop / paste)'
+                studioText(locale, 'attach')
               }
               className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] text-[11.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-white hover:text-[#141413] disabled:opacity-50 ${
                 isSidebar ? 'w-8 px-0' : 'px-2.5'
