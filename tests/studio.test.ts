@@ -12,7 +12,7 @@ import { purgeExpiredVideos } from '../src/lib/storage/r2';
 import { studioRequestError, studioText } from '../src/lib/i18n/ui-extra';
 import { SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
 import { expiredVideoKey, isExpired, videoExpiry } from '../src/lib/storage/retention';
-import { taskTimedOut, appendSessionAsset } from '../src/lib/ai/media-engine';
+import { buildKiePayload, taskTimedOut, appendSessionAsset } from '../src/lib/ai/media-engine';
 import { MODEL_CATALOG, getAllowedDurationsForModel, normalizeMediaParams } from '../src/lib/ai/model-catalog';
 
 test('valid catalog options preserve duration, resolution and positive pricing', () => {
@@ -154,4 +154,15 @@ test('R2 cleanup only deletes expired V3 videos', async t => {
   assert.equal(await purgeExpiredVideos(now, { r2_bucket_name: 'test', r2_account_id: 'fixture',
     r2_access_key: 'fixture', r2_secret_key: 'fixture' }), 1);
   assert.deepEqual(deleted, ['/test/' + stale]);
+});
+
+test('Seedance Pro Fast uses the image-only jobs schema at the catalog price', () => {
+  const model = 'bytedance/seedance-v1-pro-fast';
+  const { def, credits } = normalizeMediaParams(model, { resolution: '720p', durationSec: 5 });
+  assert.equal(credits, 9);
+  assert.equal(def.supportsTextToMedia, false);
+  const ref = 'https://example.org/image.jpg';
+  const { body } = buildKiePayload(def, { userId: 'test', prompt: 'steam', model }, [ref]);
+  assert.equal(body.model, 'bytedance/v1-pro-fast-image-to-video');
+  assert.deepEqual(body.input, { prompt: 'steam', image_url: ref, duration: '5', resolution: '720p' });
 });

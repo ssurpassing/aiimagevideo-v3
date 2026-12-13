@@ -58,6 +58,8 @@ export function writeActiveTabSessionId(id: string | null) {
 }
 
 export type ServerBoardTask = {
+  title?: string;
+  aspectRatio?: string;
   id: string;
   status: string;
   cardId: string;

@@ -87,7 +87,7 @@ export type SubmitMediaParams = {
   title?: string;
 };
 
-function buildKiePayload(
+export function buildKiePayload(
   def: ModelDefinition,
   params: SubmitMediaParams,
   refs: string[],
@@ -340,8 +340,12 @@ function buildKiePayload(
         input.image_urls = refs;
       }
     }
+  } else if (def.id === 'bytedance/seedance-v1-pro-fast') {
+    input.image_url = refs[0];
+    input.resolution = resolution.toLowerCase();
+    input.duration = String(duration);
   } else {
-    // Remaining standard video jobs (wan/3-0-video, minimax-h3, seedance-v1-pro-fast, pixverse-v6-max)
+    // Remaining standard video jobs (wan/3-0-video, minimax-h3, pixverse-v6-max)
     input.aspect_ratio = aspectRatio;
     input.resolution = resolution.toLowerCase();
     input.duration = String(duration);
@@ -436,6 +440,12 @@ export async function submitMediaTask(params: SubmitMediaParams) {
       },
     }, tx);
 
+    if (params.sessionId && params.cardId?.startsWith('direct-')) {
+      await tx.insert(v3CreativeSession).values({
+        id: params.sessionId, userId: params.userId, vertical: 'direct',
+        title: (params.title || params.prompt).slice(0, 80),
+      }).onConflictDoNothing();
+    }
     await tx.insert(aiTask).values({
       id: internalTaskId,
       userId: params.userId,

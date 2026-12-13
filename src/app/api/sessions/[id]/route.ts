@@ -89,6 +89,8 @@ export async function GET(
       cardId: typeof opts.cardId === 'string' ? opts.cardId : 'dir-a',
       mediaType: t.mediaType === 'video' ? 'video' : 'image',
       model: t.model,
+      aspectRatio: typeof opts.aspectRatio === 'string' ? opts.aspectRatio : undefined,
+      title: typeof opts.title === 'string' ? opts.title : undefined,
       resolution: typeof opts.resolution === 'string' ? opts.resolution : undefined,
       durationSec: typeof opts.durationSec === 'number' ? opts.durationSec : undefined,
       prompt: t.prompt,

@@ -762,7 +762,40 @@ export function VisualAgentBoard({
     };
   }, [messages, pinnedPlaybook]);
 
-  const board = derivedBoardData.liveBoard || loadedBoard;
+  // AI messages only contain planned cards. Keep direct renders alongside the latest plan.
+  const board = useMemo(() => {
+    const live = derivedBoardData.liveBoard;
+    if (!live) return loadedBoard;
+    const direct = loadedBoard?.conceptCards.filter(c => c.cardId.startsWith('direct-')) || [];
+    return direct.length ? { ...live, conceptCards: [...direct, ...live.conceptCards] } : live;
+  }, [derivedBoardData.liveBoard, loadedBoard]);
+
+  function withDirectCard(existing: VisualBoardPayload | null, directCard: BoardConceptCard): VisualBoardPayload {
+    if (existing) return {
+      ...existing,
+      conceptCards: [directCard, ...existing.conceptCards.filter(c => c.cardId !== directCard.cardId)],
+      updatedAt: new Date().toISOString(),
+    };
+    return {
+      boardTitle: directCard.title,
+      vertical: directCard.mediaType === 'video' ? 'video' : 'direct',
+      strategyBrief: {
+        executiveSummary: studioText(locale, 'skip'),
+        whyItWorks: directCard.rationale,
+        targetAudience: studioText(locale, 'audience'),
+        visualFormula: {
+          subject: directCard.prompt,
+          composition: directCard.aspectRatio,
+          lighting: studioText(locale, 'lighting'),
+        },
+        paletteHex: ['#141413', '#FACC15', '#F7F6F1'],
+        requiredInputs: [],
+        pitfalls: [],
+      },
+      conceptCards: [directCard],
+      updatedAt: new Date().toISOString(),
+    };
+  }
   const kbInspirations = derivedBoardData.kbInspirations;
   const webInspirations = derivedBoardData.webInspirations;
   const webCitations = derivedBoardData.webCitations;
@@ -913,34 +946,7 @@ export function VisualAgentBoard({
         prompt: text,
       };
 
-      const existing = derivedBoardData.liveBoard || loadedBoard;
-      const nextBoard: VisualBoardPayload = existing
-        ? {
-            ...existing,
-            conceptCards: [directCard, ...(existing.conceptCards || [])],
-            updatedAt: new Date().toISOString(),
-          }
-        : {
-            boardTitle: directCard.title,
-            vertical: isVid ? 'video' : 'direct',
-            strategyBrief: {
-              executiveSummary: studioText(locale, 'skip'),
-              whyItWorks: directCard.rationale,
-              targetAudience: studioText(locale, 'audience'),
-              visualFormula: {
-                subject: text,
-                composition: aspectRatio,
-                lighting: studioText(locale, 'lighting'),
-              },
-              paletteHex: ['#141413', '#FACC15', '#F7F6F1'],
-              requiredInputs: [],
-              pitfalls: [],
-            },
-            conceptCards: [directCard],
-            updatedAt: new Date().toISOString(),
-          };
-
-      setLoadedBoard(nextBoard);
+      setLoadedBoard(withDirectCard(board, directCard));
       setCardModels((prev) => ({ ...prev, [cardId]: activeDef.id }));
       setCardPrompts((prev) => ({ ...prev, [cardId]: text }));
       setCardResolutions((prev) => ({ ...prev, [cardId]: resolution }));
@@ -960,12 +966,12 @@ export function VisualAgentBoard({
         parts: [
           {
             type: 'text',
-            text: '⚡ ' + directCard.rationale + ' · ' + studioText(locale, 'sent'),
+            text: '⚡ ' + directCard.rationale,
           },
         ],
       };
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
-      void handleRenderCard(directCard);
+      void handleRenderCard(directCard).then(fetchSessions);
       return;
     }
 
@@ -1238,7 +1244,7 @@ export function VisualAgentBoard({
       if (!res.ok) return;
       const snap = readBoardSnapshots()[id];
       const saved = data.session?.activeReportJson as VisualBoardPayload | null;
-      const validBoard = saved && saved.conceptCards ? saved : null;
+      let validBoard = saved && saved.conceptCards ? saved : null;
       const restoredRefs: AttachedReference[] = snap?.attachedRefs
         ? [...snap.attachedRefs]
         : (snap?.attachedUrls || []).map((url) => ({ url, role: 'subject' as ReferenceRole }));
@@ -1274,6 +1280,14 @@ export function VisualAgentBoard({
       for (const t of serverTasks) {
         const cid = t.cardId || 'dir-a';
         const def = getModelDefinition(t.model);
+        if (cid.startsWith('direct-')) {
+          validBoard = withDirectCard(validBoard, {
+            cardId: cid, tag: studioText(locale, t.mediaType), title: t.title || t.prompt.slice(0, 36),
+            rationale: studioText(locale, 'direct'), model: def.id, mediaType: t.mediaType,
+            prompt: t.prompt, resolution: t.resolution || def.defaultResolution,
+            aspectRatio: t.aspectRatio || def.defaultAspectRatio, durationSec: t.durationSec,
+          });
+        }
         if (t.status === 'completed' && t.mediaUrl) {
           const existing = restoredVersions[cid] || [];
           const match = existing.find(
