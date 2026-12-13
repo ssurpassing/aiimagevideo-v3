@@ -4,14 +4,23 @@
 }
 
 :80 {
-  encode zstd gzip
-  reverse_proxy app:3000 {
-    flush_interval -1
-  }
+  redir https://aiimagevideo.io{uri} 308
 }
 
 v3.aiimagevideo.io, aiimagevideo.io, www.aiimagevideo.io {
   tls internal
+  @www host www.aiimagevideo.io
+  redir @www https://aiimagevideo.io{uri} 308
+
+  @preview host v3.aiimagevideo.io
+  header @preview X-Robots-Tag "noindex, nofollow"
+  @previewPage {
+    host v3.aiimagevideo.io
+    method GET HEAD
+    not path /api/* /_next/*
+  }
+  redir @previewPage https://aiimagevideo.io{uri} 302
+
   encode zstd gzip
   header {
     X-Content-Type-Options "nosniff"

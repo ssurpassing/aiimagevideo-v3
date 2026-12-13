@@ -1,8 +1,8 @@
 # AIImageVideo V3 — Complete Project Handoff & Architecture Guide
 
 > **Repository**: `https://github.com/ssurpassing/aiimagevideo-v3` (`main`)
-> **Staging Live Site**: `https://v3.aiimagevideo.io` (noindex + `Disallow: /` staging guard active)
-> **Legacy Production (Untouched)**: `https://aiimagevideo.io` (Vercel + legacy Supabase)
+> **Production**: https://aiimagevideo.io on Tencent Cloud, via Cloudflare. The www host redirects to the apex.
+> **Preview hostname**: v3.aiimagevideo.io shares the production app and database. Browser pages redirect to the apex. Do not use it as an isolated test environment.
 > **Local Credentials (Gitignored)**: See `deploy/LOCAL_SECRETS.md` on the local workstation.
 
 ---
@@ -56,13 +56,11 @@
 1. **Final User Acceptance on `v3.aiimagevideo.io`**:
    - Test a live Stripe test/real checkout for a subscription & a one-time credit pack, confirming `checkout.session.completed` webhook credits arrive cleanly.
    - Test real multi-scene stitching end-to-end in the Studio UI (`取尾帧续拍` → Scene 2 → `✂ 拼接短片`).
-2. **Production Domain Cutover (`aiimagevideo.io`)** — ONLY when user gives explicit go-ahead:
-   - Serve V3 at the root. Public legacy guides are stored in public/guide-pages and routed by next.config.ts using src/lib/seo/guide-paths.json. No legacy backend is needed for these pages. Preserve the R2 media domain. See scripts/legacy/export.py for pre-cutover regeneration.
-   - Before retiring the old infrastructure, reconcile legacy users, credits, active subscriptions, payment events and ownership of stored assets. Verify access, policies, a restorable backup and rollback. Do not cancel Vercel or Supabase as part of deploying the guides.
-   - Update `deploy/Caddyfile` & `deploy/.env` (`NEXT_PUBLIC_APP_URL=https://aiimagevideo.io`), rebuild `aiiv-app` so `robots.ts` & `layout.tsx` automatically switch from `noindex` to `index, follow`!
-   - Point Cloudflare DNS `aiimagevideo.io` & `www.aiimagevideo.io` to `43.135.173.129`.
-   - Add Google OAuth redirect URI `https://aiimagevideo.io/api/auth/callback/google` (already active for legacy) and confirm Stripe Webhook points to `https://aiimagevideo.io/api/payment/notify/stripe`.
-   - Submit `https://aiimagevideo.io/sitemap.xml` in Google Search Console.
+2. **Production cutover completed 2026-12-13**
+   - The apex serves V3 and the static guides in public/guide-pages. Keep the R2 media hostname. Retain Vercel and Supabase until the rollback window and final payment checks are complete.
+   - Set APP_URL and NEXT_PUBLIC_APP_URL to https://aiimagevideo.io in deploy/.env. Build the production image with the same public URL. Run the maintenance worker only on the live app.
+   - Google callback /api/auth/callback/google and Stripe endpoint /api/payment/notify/stripe remain on the apex. Check the sitemap and submit it in Search Console.
+   - Before reverting to the old application reconcile all new accounts, paid orders and credits to avoid losing changes or granting credits twice.
 3. **Optional Post-Launch Enhancements**:
    - Brand Kit / Memory persistence (save brand logo, hex palette, tone of voice per user).
    - Server-side `git pull` deploy script on `/opt/aiimagevideo-v3` (currently SFTP/Docker rebuild; can link to GitHub deploy key).
