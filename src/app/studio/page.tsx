@@ -33,6 +33,7 @@ export default async function StudioPage({
     mode?: string;
     model?: string;
     workflow?: string;
+    new?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -116,6 +117,7 @@ export default async function StudioPage({
         initialMode={sp.mode === 'video' || sp.mode === 'image' ? sp.mode : undefined}
         initialModelId={sp.model || undefined}
         initialWorkflowMode={sp.workflow === 'direct' ? 'direct' : undefined}
+        startFresh={sp.new === '1'}
       />
     </div>
   );

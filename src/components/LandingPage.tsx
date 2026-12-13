@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Layers,
   Lightbulb,
+  Loader2,
   Palette,
   Sparkles,
   Target,
@@ -203,6 +204,7 @@ export function LandingPage({
   const footerTx = getV3ExtraI18n(locale).footerExtra;
 
   const [heroMission, setHeroMission] = useState('');
+  const [launching, setLaunching] = useState(false);
   const [activeCaseId, setActiveCaseId] = useState<string>('matcha');
   const [activeVertical, setActiveVertical] = useState<string>('all');
 
@@ -220,9 +222,11 @@ export function LandingPage({
   }, [flagshipPlaybooks, activeVertical]);
 
   const launchMission = (text: string) => {
+    if (launching) return;
+    setLaunching(true);
     const clean = text.trim();
     if (!clean) {
-      router.push('/studio');
+      router.push('/studio?new=1');
       return;
     }
     router.push(`/studio?mission=${encodeURIComponent(clean)}`);
@@ -285,9 +289,14 @@ export function LandingPage({
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#2A2A26]"
+                  disabled={launching}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-75"
                 >
-                  <Wand2 className="h-3.5 w-3.5 text-[#FACC15]" />
+                  {launching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FACC15]" />
+                  ) : (
+                    <Wand2 className="h-3.5 w-3.5 text-[#FACC15]" />
+                  )}
                   <span>{t.landing.launchBtn}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -717,7 +726,7 @@ export function LandingPage({
 
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/studio"
+                href="/studio?new=1"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#FACC15] px-6 py-3.5 text-xs font-bold text-[#141413] transition hover:bg-[#FDE047]"
               >
                 <Wand2 className="h-4 w-4" />

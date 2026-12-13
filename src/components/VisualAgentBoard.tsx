@@ -339,6 +339,7 @@ export function VisualAgentBoard({
   initialMode,
   initialModelId,
   initialWorkflowMode,
+  startFresh = false,
 }: {
   user: NavUserSummary;
   initialPlaybooks: PlaybookCardData[];
@@ -351,6 +352,7 @@ export function VisualAgentBoard({
   initialMode?: AgentMode;
   initialModelId?: string;
   initialWorkflowMode?: WorkflowMode;
+  startFresh?: boolean;
 }) {
   const { locale, t } = useLocale();
   const { paused } = useModelPolicy();
@@ -625,7 +627,16 @@ export function VisualAgentBoard({
     setUserDefaultModels(savedPrefs);
     let restoredModelFromDraft = false;
 
+    if (startFresh) {
+      writeActiveTabSessionId(null);
+      writeEmptyDraft(null);
+      if (typeof window !== 'undefined' && window.location.search) {
+        window.history.replaceState({}, '', '/studio');
+      }
+    }
+
     if (
+      !startFresh &&
       !initialMission &&
       !activePlaybook &&
       !initialSessionId &&
@@ -1002,18 +1013,26 @@ export function VisualAgentBoard({
   };
 
   useEffect(() => {
+    if (!draftHydrated) return;
     const clean = initialMission?.trim();
     if (clean && !autoLaunchedRef.current) {
       autoLaunchedRef.current = true;
+      writeActiveTabSessionId(null);
+      writeEmptyDraft(null);
       if (user.authenticated) {
-        void sendMessage({ text: clean });
+        if (typeof window !== 'undefined' && window.location.search) {
+          window.history.replaceState({}, '', '/studio');
+        }
+        track('plan');
+        void sendMessage({ text: clean }, { body: { workflowMode: 'plan' } });
+        setTimeout(fetchSessions, 1500);
       } else {
         setCommandInput(clean);
         setGlobalNotice(ui.signInNotice);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMission]);
+  }, [initialMission, draftHydrated]);
 
   const handleRenderCard = async (
     card: BoardConceptCard,
@@ -1283,8 +1302,12 @@ export function VisualAgentBoard({
       const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, {
         signal: controller.signal,
       });
-      const data = await res.json();
-      if (!res.ok || seq !== loadProjectSeqRef.current || controller.signal.aborted) return;
+      const data = await res.json().catch(() => null);
+      if (res.status === 404) {
+        writeActiveTabSessionId(null);
+        return;
+      }
+      if (!res.ok || !data || seq !== loadProjectSeqRef.current || controller.signal.aborted) return;
       const snap = readBoardSnapshots()[id];
       const saved = data.session?.activeReportJson as VisualBoardPayload | null;
       let validBoard = saved && saved.conceptCards ? saved : null;
@@ -1443,6 +1466,7 @@ export function VisualAgentBoard({
       return;
     }
     if (
+      !startFresh &&
       !initialMission &&
       !activePlaybook &&
       !initialRefUrl &&
@@ -1563,6 +1587,10 @@ export function VisualAgentBoard({
   useEffect(() => {
     if (!draftHydrated || pendingMessagesRef.current) return;
     if (!hasBoardActivity) {
+      // Never pollute the plain empty-composer draft with URL-injected playbook presets or guest deep-link missions
+      if (pinnedPlaybook || (!user.authenticated && initialMission)) {
+        return;
+      }
       writeEmptyDraft({
         text: commandInput,
         workflowMode,
@@ -1861,7 +1889,19 @@ export function VisualAgentBoard({
                     </span>
                     {(globalNotice.includes('登录') ||
                       globalNotice.toLowerCase().includes('sign in')) && (
-                      <Link href="/sign-in" className="shrink-0 font-bold underline">
+                      <Link
+                        href={(() => {
+                          const qs = new URLSearchParams();
+                          if (commandInput.trim()) qs.set('mission', commandInput.trim());
+                          if (pinnedPlaybook?.slug) qs.set('playbook', pinnedPlaybook.slug);
+                          if (remixVars && Object.keys(remixVars).length > 0) {
+                            qs.set('vars', JSON.stringify(remixVars));
+                          }
+                          const nextPath = qs.toString() ? `/studio?${qs.toString()}` : '/studio';
+                          return `/sign-in?next=${encodeURIComponent(nextPath)}`;
+                        })()}
+                        className="shrink-0 font-bold underline"
+                      >
                         {studioText(locale, 'sign') + ' →'}
                       </Link>
                     )}

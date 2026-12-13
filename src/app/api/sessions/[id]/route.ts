@@ -45,8 +45,7 @@ export async function GET(
       .where(
         and(
           eq(aiTask.userId, user.id),
-          sql`left(btrim(coalesce(${aiTask.options}, '')), 1) = '{'`,
-          sql`(${aiTask.options}::jsonb->>'sessionId') = ${id}`
+          sql`(case when left(btrim(coalesce(${aiTask.options}, '')), 1) = '{' then ${aiTask.options}::jsonb->>'sessionId' else null end) = ${id}`
         )
       )
       .orderBy(asc(aiTask.createdAt))
