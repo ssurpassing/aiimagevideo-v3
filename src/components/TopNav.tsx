@@ -150,10 +150,10 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
             </svg>
           </div>
           <div className="flex items-center gap-1">
-            <span className="font-display text-[13.5px] font-bold tracking-tight text-[#141413] sm:text-sm">
+            <span className="font-display text-[13px] font-bold tracking-tight text-[#141413] sm:text-sm">
               AIImageVideo
             </span>
-            <span className="rounded-md bg-[#FEF08A] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#141413] sm:px-1.5 sm:text-[10px]">
+            <span className="hidden rounded-md bg-[#FEF08A] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#141413] sm:inline sm:px-1.5 sm:text-[10px]">
               V3
             </span>
           </div>
@@ -320,16 +320,16 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
             <div className="flex items-center gap-1.5">
               <Link
                 href="/sign-in"
-                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-xl border border-[#E7E4DC] bg-white px-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413] sm:h-8 sm:px-3"
+                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-xl bg-[#141413] px-3 text-xs font-semibold text-white hover:bg-[#2A2A26] sm:h-8 sm:border sm:border-[#E7E4DC] sm:bg-white sm:text-[#141413] sm:hover:border-[#141413] sm:hover:bg-white"
               >
                 {t.nav.signIn}
               </Link>
               <Link
                 href="/studio?new=1"
-                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl bg-[#141413] px-3 text-xs font-semibold text-white hover:bg-[#2A2A26] sm:h-8 sm:gap-1.5 sm:px-3.5"
+                className="hidden h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-[#141413] px-3.5 text-xs font-semibold text-white hover:bg-[#2A2A26] sm:inline-flex"
               >
                 <span>{t.nav.startFree}</span>
-                <ArrowRight className="hidden h-3.5 w-3.5 text-[#FACC15] sm:inline" />
+                <ArrowRight className="h-3.5 w-3.5 text-[#FACC15]" />
               </Link>
             </div>
           )}
