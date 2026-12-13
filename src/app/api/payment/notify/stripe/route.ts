@@ -1,0 +1,14 @@
+import { handleStripeWebhook } from '@/lib/billing/stripe';
+
+export async function POST(req: Request) {
+  try {
+    const signature = req.headers.get('stripe-signature') || '';
+    const rawBody = await req.text();
+    const res = await handleStripeWebhook(rawBody, signature);
+    return Response.json({ ok: true, ...res });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Stripe webhook failed';
+    console.error('[v3/stripe-webhook]', err);
+    return Response.json({ error: msg }, { status: 400 });
+  }
+}

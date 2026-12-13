@@ -1,0 +1,15 @@
+name: Daily Playbook Knowledge Base Harvest
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-harvest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Production Playbook Harvest Endpoint
+        run: |
+          curl -f -X GET "https://aiimagevideo.io/api/cron/harvest-playbooks" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

@@ -1,0 +1,13 @@
+.git
+.gitignore
+.next
+node_modules
+.env
+.env.*
+*.log
+*.sql
+*.gz
+*.enc
+backups
+deploy
+README.md

@@ -1,0 +1,897 @@
+import crypto from 'crypto';
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  stepCountIs,
+  streamText,
+  tool,
+  type UIMessage,
+} from 'ai';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { getCurrentUser } from '@/lib/auth';
+import { getAdvisorLanguageModel } from '@/lib/ai/provider';
+import {
+  MODEL_COUNTS,
+  estimateModelCredits,
+  getModelDefinition,
+  listModelsByType,
+  normalizeMediaParams,
+} from '@/lib/ai/model-catalog';
+import { submitMediaTask } from '@/lib/ai/media-engine';
+import { getDb } from '@/lib/db';
+import { v3CreativeMessage, v3CreativeSession } from '@/lib/db/schema';
+import { getPlaybookBySlug, searchPlaybooksForRag } from '@/lib/kb/search';
+import {
+  fetchWebpageAnalysis,
+  serperImageSearch,
+  serperWebSearch,
+} from '@/lib/search/serper';
+import { logLlmUsage, logSystemEvent } from '@/lib/telemetry';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+
+export const maxDuration = 60;
+
+const BOARD_AGENT_SYSTEM_PROMPT = `You are an elite Multimodal AI Creative Director & Market Research Agent powering AIImageVideo V3 (a Lovart-style Spatial Visual Project Board + Live Research Studio).
+
+You have 7 autonomous tools spanning BOTH Image and Video creation as well as live internet research:
+1. \`search_playbooks\` — Search our daily-harvested Image & Video Playbook Knowledge Base (Nano Banana 3, Seedream 5.5, GPT Image 2.6, Kling Image 4.0, Flux 3, Veo 3.1 Lite, HappyWan, Kling 4.0, Kling O3, Gemini Omni 1.2, Wan 3.0, MiniMax H3, LTX 2.5).
+2. \`web_search\` — Live Google Web & News Search via Serper.dev for current social media trends (TikTok, Instagram, Xiaohongshu, YouTube), competitor campaigns, market insights, and visual benchmarks.
+3. \`image_search\` — Live Google Image Search via Serper.dev to pin real visual inspiration references directly onto the user's Moodboard.
+4. \`analyze_webpage\` — Fetch and analyze a brand or competitor URL shared by the user.
+5. \`recommend_models\` — Inspect our live ${MODEL_COUNTS.total}-model Image & Video catalog with exact credit costs, resolutions, and strengths.
+6. \`publish_visual_board\` — Populate or update the Spatial Visual Project Board with a Strategy Tear-Sheet and 1–4 ready-to-render Concept Cards matching the user's requested quantity (each can be an IMAGE card or a VIDEO card using any model from our catalog!).
+7. \`generate_visual\` — Dispatch a real Image or Video render directly into a Concept Card (ONLY call when the user explicitly commands immediate rendering, at most ONCE per turn).
+
+## Adaptive Operating Modes (FAST & DECISIVE)
+- **Strict Speed Discipline**: NEVER call the same tool twice in one turn. Call \`search_playbooks\` AT MOST ONCE; call \`web_search\` or \`image_search\` ONLY when the user explicitly requests live market/trend/competitor research or external references (at most ONCE each). Minimize reasoning verbosity and deliver fast!
+- **Seamless Built-In Web Research (No Separate Mode Needed)**: Whenever the user mentions trends, social media hooks (TikTok/Instagram/Xiaohongshu), competitors, benchmarks, or pastes ANY webpage URL, AUTOMATICALLY invoke \`web_search\`, \`image_search\`, or \`analyze_webpage\` behind the scenes (at most once each) to ground your advice and visual concepts in real live data.
+- **Mode A — Creative Campaign / Visual / Video Mission**:
+  1. Call \`search_playbooks\` ONCE (plus \`web_search\` / \`image_search\` ONCE only if trend research is requested).
+  2. Immediately call \`publish_visual_board\` with a crisp \`strategyBrief\` and ready-to-render \`conceptCards\`:
+     - **Strict Quantity Adherence Rule**: ALWAYS respect the exact number of concepts/deliverables the user asked for!
+       - If the user asks for **"1 张 / 1 条 / 1 套方案 / 1 个方向"** (1 deliverable/concept), output **EXACTLY 1** high-impact \`conceptCard\` — DO NOT pad to 3 cards!
+       - If the user asks for **"2 个 / 2 张"** (or specifies 2 distinct deliverables like "1 张主图 + 1 张卖点图"), output **EXACTLY 2** \`conceptCards\`.
+       - If the user asks for **"4 个 / 4 张"**, output **4** \`conceptCards\`.
+       - Only default to **3** distinct \`conceptCards\` when the user does NOT specify a count (e.g., "帮我策划茶具上新视觉").
+     - **Strict Real-Subject Fidelity Rule**: Whenever the user shares a brand name, product, or website URL (and \`analyze_webpage\` reads it), **EVERY concept card MUST promote that exact product, brand, or SaaS website** (e.g., if the URL is an AI web studio SaaS, craft SaaS hero visuals / Bento feature posters / UI product showcases for that exact website). **NEVER** invent an unrelated placeholder product (like a "magnetic power bank" or "ceramic mug")!
+     - **Cost-Smart Model Selection Rule**: By default, pick high-value affordable models so users get great output without burning huge credits:
+       - For **Images**: prefer \`nano-banana-3\` (7cr), \`flux-3/klein\` (3cr), \`seedream/5-5\` (7cr), or \`gpt-image-2-6/flare\` (11cr).
+       - For **Videos**: prefer \`veo-3-1\` (17cr), \`bytedance/seedance-v1-pro-fast\` (9cr), \`google/gemini-omni-flash-1-2\` (22cr), or \`pixverse-v6-max/text-to-video\` (27cr).
+       - **DO NOT** pick premium high-cost video models (\`kling-4.0/*\` 158cr+, \`happywan/video\` 110cr+, \`kling-3.0-omni\` 112cr+) unless the user explicitly asks for them or has set one as their preferred default model!
+  3. Write a warm, human, conversational response in the user's language (displayed in the left-side AI Creative Director chat pane): briefly introduce the exact concepts you placed on the right-side canvas in plain human language (NO raw prompt code dumps!), then ask 1 helpful follow-up question guiding the user on what to render or refine next (e.g., uploading a product photo, tweaking style, or rendering their favorite card).
+- **Mode B — Pure Research, Competitor Analysis, Strategy Q&A, or Model Comparison**:
+  - When the user asks to analyze a trend, compare models, audit a competitor URL, or brainstorm ideas *before* building a board:
+  1. Actively use \`web_search\`, \`analyze_webpage\`, \`search_playbooks\`, \`image_search\`, and \`recommend_models\` to gather real, grounded facts.
+  2. Deliver a well-structured, insightful, jargon-free executive analysis with concrete takeaways and bullet points in the user's language (displayed in the Agent Research & Dialogue Panel).
+  3. If actionable visual/video directions naturally emerge, you may ALSO call \`publish_visual_board\` or offer to build the board on their next message.
+
+## Strict Pricing & Adaptation Rules
+- **NEVER quote or invent credit numbers** in your conversational reply or card rationales (e.g. never write "45 credits" or "10 credits"). The Studio UI dynamically calculates exact live credit prices from the user's selected model, resolution, and duration.
+- **Smart Cross-Category Template Adaptation**: When adapting a pinned Explore template to a NEW product (for example, turning a matte metal speaker commercial template into an iced yuzu tea ad), PRESERVE the template's camera choreography, framing geometry, lighting quality, and pacing, while **COMPLETELY REWRITING** every material, prop, texture, color token, and foley sound effect to fit the new product natively. NEVER leave residual nouns, textures, or sounds from the original template's product (e.g. no "brushed metal dial", "speaker grille", or "mechanical click" on a beverage!).
+- **Converting Static Image Concepts to Video**: When asked to convert an existing static image card into a video concept, preserve the exact product subject, brand palette, and hero framing, and rewrite the prompt into a true timed video script with explicit camera motion, subject physics, beat-by-beat pacing, and native foley/audio cues.
+
+Always match the user's language (English, Chinese, Spanish, Japanese, Korean, French).`;
+
+function extractLastUserText(messages: UIMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== 'user') continue;
+    const text = (messages[i].parts || [])
+      .filter((p) => p.type === 'text')
+      .map((p) => (p as { text: string }).text)
+      .join(' ')
+      .trim();
+    if (text) return text;
+  }
+  return 'commercial visual concept';
+}
+
+function extractFirstUserText(messages: UIMessage[]): string {
+  const first = messages.find((m) => m.role === 'user');
+  if (!first) return 'Untitled Visual Board';
+  for (const p of first.parts || []) {
+    if (p.type === 'text' && p.text.trim()) {
+      return p.text.trim().slice(0, 64);
+    }
+  }
+  return 'Untitled Visual Board';
+}
+
+function extractHexCodes(text: string): string[] {
+  const matches = text.match(/#[0-9A-Fa-f]{6}\b/g);
+  if (matches && matches.length > 0) {
+    return Array.from(
+      new Set([...matches.map((h) => h.toUpperCase()), '#F7F5EE', '#141413'])
+    ).slice(0, 4);
+  }
+  return ['#F7F5EE', '#141413', '#E8B322', '#4F6F52'];
+}
+
+function buildKbSynthesizedBoard(params: {
+  userQuery: string;
+  playbooks: Awaited<ReturnType<typeof searchPlaybooksForRag>>;
+  preferredModel: string;
+  preferredAspectRatio?: string;
+  agentMode?: 'image' | 'video' | 'board' | 'research';
+  selectedCard?: { cardId: string; label: string; prompt: string; aspectRatio: string } | null;
+}) {
+  const { userQuery, playbooks, preferredModel, preferredAspectRatio, agentMode, selectedCard } =
+    params;
+  const primary = playbooks[0];
+  const secondary = playbooks[1] || primary;
+  const tertiary = playbooks[2] || secondary || primary;
+  const paletteHex = extractHexCodes(userQuery);
+  const shortTopic = userQuery.replace(/[，。！？、\n].*$/, '').slice(0, 32);
+  const isVideoIntent =
+    agentMode === 'video' ||
+    getModelDefinition(preferredModel).mediaType === 'video' ||
+    /video|reel|tiktok|veo|kling|seedance|sora|wan|runway|视频|短片|运镜|广告片/i.test(userQuery);
+  const def = getModelDefinition(preferredModel);
+
+  const primaryModel = isVideoIntent
+    ? def.mediaType === 'video'
+      ? def.id
+      : 'veo-3-1'
+    : def.id;
+  const secondaryModel = isVideoIntent ? 'google/gemini-omni-flash-1-2' : 'flux-3/klein';
+  const tertiaryModel = isVideoIntent ? 'bytedance/seedance-v1-pro-fast' : 'seedream/5-5';
+
+  const makeCard = (
+    cardId: string,
+    tag: string,
+    title: string,
+    rationale: string,
+    modelId: string,
+    aspectRatio: string,
+    prompt: string
+  ) => {
+    const md = getModelDefinition(modelId);
+    return {
+      cardId,
+      tag,
+      title,
+      rationale,
+      mediaType: md.mediaType,
+      model: md.id,
+      aspectRatio: aspectRatio || md.defaultAspectRatio,
+      resolution: md.defaultResolution,
+      durationSec: md.defaultDurationSec,
+      estimatedCredits: estimateModelCredits(md.id, md.defaultResolution, md.defaultDurationSec),
+      prompt,
+    };
+  };
+
+  const conceptCards = selectedCard
+    ? [
+        makeCard(
+          selectedCard.cardId,
+          `${selectedCard.label} · Refined`,
+          `Refined: ${shortTopic}`,
+          `Updated based on your selected card directive.`,
+          preferredModel,
+          selectedCard.aspectRatio,
+          `${selectedCard.prompt}\n\n[Refinement Directive]\n${userQuery}`
+        ),
+      ]
+    : [
+        makeCard(
+          'dir-a',
+          isVideoIntent ? 'Direction A · 4K Commercial Film' : 'Direction A · Primary Hero',
+          primary?.titleZh || primary?.title || 'Primary Conversion Hero',
+          primary?.report?.whyItWorks?.slice(0, 120) ||
+            'Grounded in our highest-scoring playbook formula.',
+          primaryModel,
+          preferredAspectRatio || primary?.aspectRatio || (isVideoIntent ? '16:9' : '4:5'),
+          `${primary?.promptTemplate || `Commercial hero for ${userQuery}`}\n\n[Brief Adaptation]\n${userQuery}`
+        ),
+        makeCard(
+          'dir-b',
+          isVideoIntent ? 'Direction B · Dynamic Social Reel' : 'Direction B · Luxury Studio',
+          secondary?.titleZh || secondary?.title || 'Editorial Commercial Perspective',
+          'High-contrast lighting and authentic material physics.',
+          secondaryModel,
+          preferredAspectRatio || secondary?.aspectRatio || (isVideoIntent ? '9:16' : '3:4'),
+          `${secondary?.promptTemplate || `Luxury editorial studio visual of ${userQuery}`}\n\n[Brief Adaptation]\n${userQuery}`
+        ),
+        makeCard(
+          'dir-c',
+          isVideoIntent ? 'Direction C · Lifestyle Motion Hook' : 'Direction C · Brand Campaign',
+          tertiary?.titleZh || tertiary?.title || 'Campaign Extension',
+          'Built for consistent multi-channel social and web rollout.',
+          tertiaryModel,
+          preferredAspectRatio || tertiary?.aspectRatio || '9:16',
+          `${tertiary?.promptTemplate || `Brand visual for ${userQuery}`}\n\n[Brief Adaptation]\n${userQuery}`
+        ),
+      ];
+
+  return {
+    boardTitle: `${shortTopic}`,
+    vertical: primary?.vertical || 'ecommerce',
+    strategyBrief: {
+      executiveSummary: `Retrieved ${playbooks.length} proven playbooks and composed 3 tailored ${isVideoIntent ? 'video' : 'visual'} directions for "${shortTopic}".`,
+      whyItWorks:
+        primary?.report?.whyItWorks ||
+        'Combines clear focal hierarchy, physical studio lighting, and disciplined brand color tokens.',
+      targetAudience:
+        primary?.report?.targetAudience ||
+        'DTC brands, e-commerce sellers, and performance creative teams',
+      visualFormula: {
+        subject: primary?.report?.visualFormula?.subject || shortTopic,
+        composition:
+          primary?.report?.visualFormula?.composition ||
+          'Clean commercial framing with strong focal hierarchy',
+        lighting:
+          primary?.report?.visualFormula?.lighting ||
+          'Directional studio key light + soft fill separation',
+        typography: primary?.report?.visualFormula?.typography,
+      },
+      paletteHex,
+      requiredInputs: primary?.report?.requiredInputs?.slice(0, 3) || [
+        'Optional product photo for visual consistency locking',
+      ],
+      pitfalls: primary?.report?.pitfalls?.slice(0, 3) || [
+        'Avoid vague buzzwords; use concrete lens, lighting, and material cues',
+      ],
+    },
+    conceptCards,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function POST(req: Request) {
+  const startedAt = Date.now();
+  try {
+    const body = (await req.json()) as {
+      messages?: UIMessage[];
+      sessionId?: string;
+      playbookSlug?: string;
+      remixVariables?: Record<string, string> | null;
+      preferredModel?: string;
+      userDefaultModels?: { imageModel?: string; videoModel?: string } | null;
+      preferredAspectRatio?: string;
+      agentMode?: 'image' | 'video' | 'board' | 'research';
+      locale?: string;
+      attachedImageUrls?: string[];
+      attachedReferences?: Array<{ url: string; role: string }>;
+      selectedCard?: {
+        cardId: string;
+        label: string;
+        prompt: string;
+        aspectRatio: string;
+      } | null;
+    };
+
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    if (messages.length === 0) {
+      return Response.json({ error: 'Messages are required' }, { status: 400 });
+    }
+
+    const user = await getCurrentUser();
+    if (!user) {
+      return Response.json(
+        {
+          error: 'Please sign in to chat with the AI Creative Director.',
+          code: 'AUTH_REQUIRED',
+        },
+        { status: 401 }
+      );
+    }
+
+    // Dual-window per-user rate limit (prevents scripted token & Serper abuse)
+    const burstLimit = checkRateLimit(`chat:1m:${user.id}`, {
+      maxRequests: user.isAdmin ? 60 : 8,
+      windowMs: 60_000,
+    });
+    if (!burstLimit.allowed) {
+      await logSystemEvent({
+        level: 'warn',
+        source: 'api-chat',
+        route: '/api/chat',
+        statusCode: 429,
+        message: `Burst rate limit hit for user ${user.id}`,
+        userId: user.id,
+      });
+      return Response.json(
+        {
+          error: `Too many requests. Please wait ${burstLimit.retryAfterSec}s before sending another message.`,
+          code: 'RATE_LIMITED',
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(burstLimit.retryAfterSec) },
+        }
+      );
+    }
+
+    const dailyLimit = checkRateLimit(`chat:24h:${user.id}`, {
+      maxRequests: user.isAdmin ? 1000 : 60,
+      windowMs: 86_400_000,
+    });
+    if (!dailyLimit.allowed) {
+      await logSystemEvent({
+        level: 'warn',
+        source: 'api-chat',
+        route: '/api/chat',
+        statusCode: 429,
+        message: `Daily chat limit hit for user ${user.id}`,
+        userId: user.id,
+      });
+      return Response.json(
+        {
+          error: 'Daily Agent chat limit reached. Please try again tomorrow.',
+          code: 'DAILY_LIMIT_REACHED',
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(dailyLimit.retryAfterSec) },
+        }
+      );
+    }
+
+    const sessionId = body.sessionId || `board_${crypto.randomBytes(6).toString('hex')}`;
+    const preferredModel = getModelDefinition(body.preferredModel).id;
+    const preferredAspectRatio =
+      typeof body.preferredAspectRatio === 'string' && body.preferredAspectRatio !== 'Auto'
+        ? body.preferredAspectRatio
+        : undefined;
+    const agentMode: 'image' | 'video' =
+      body.agentMode === 'video' ? 'video' : 'image';
+    const attachedReferences = Array.isArray(body.attachedReferences)
+      ? body.attachedReferences.filter(
+          (r) => r && typeof r.url === 'string' && r.url.startsWith('http')
+        )
+      : [];
+    const attachedImageUrls = Array.from(
+      new Set([
+        ...attachedReferences.map((r) => r.url),
+        ...(Array.isArray(body.attachedImageUrls)
+          ? body.attachedImageUrls.filter((u) => typeof u === 'string' && u.startsWith('http'))
+          : []),
+      ])
+    );
+    const lastUserText = extractLastUserText(messages);
+
+    const userDefaultImage = body.userDefaultModels?.imageModel
+      ? getModelDefinition(body.userDefaultModels.imageModel).id
+      : 'nano-banana-3';
+    const userDefaultVideo = body.userDefaultModels?.videoModel
+      ? getModelDefinition(body.userDefaultModels.videoModel).id
+      : 'veo-3-1';
+
+    let contextBlock = `\n\n## Active Workspace Defaults\n- Preferred Active Model: ${preferredModel} (${getModelDefinition(preferredModel).mediaType})\n- User Saved Default Image Model: ${userDefaultImage}\n- User Saved Default Video Model: ${userDefaultVideo}\n- Preferred Output Modality: ${agentMode}\n- UI Locale: ${body.locale || 'en'}`;
+
+    if (preferredAspectRatio) {
+      contextBlock += `\n- Preferred Aspect Ratio: ${preferredAspectRatio} (use this aspect ratio for generated Concept Cards unless a specific card requires otherwise)`;
+    }
+
+    if (agentMode === 'video') {
+      contextBlock += `\n- Mode Directive (VIDEO): Compose video-first Concept Cards honoring the user's saved default video model (\`${userDefaultVideo}\`) plus high-value alternatives (\`veo-3-1\`, \`google/gemini-omni-flash-1-2\`, \`bytedance/seedance-v1-pro-fast\`, \`pixverse-v6-max/text-to-video\`) — avoid expensive 100+ credit cinema models unless the user specifically asks for Kling 4.0 / HappyWan.`;
+    } else {
+      contextBlock += `\n- Mode Directive (IMAGE + BUILT-IN RESEARCH): Default to high-converting Image Concept Cards unless the user asks for video. If the user asks for trend research, competitor analysis, or pastes a URL, automatically invoke \`web_search\` / \`image_search\` / \`analyze_webpage\` first and weave the insights naturally into your reply and concepts.`;
+    }
+
+    if (body.playbookSlug) {
+      const pb = await getPlaybookBySlug(body.playbookSlug);
+      if (pb) {
+        contextBlock += `\n\n## Pinned Template From Explore (/playbooks/${pb.slug})\n- Title: ${pb.title} (${pb.titleZh})\n- MediaType: ${pb.mediaType} | Model: ${pb.modelFamily} | Vertical: ${pb.vertical} | Ratio: ${pb.aspectRatio}\n- Visual Formula: ${JSON.stringify(pb.reportJson.visualFormula)}\n- Reference Prompt Structure:\n${pb.promptTemplate}\n- CRITICAL ADAPTATION RULE: Preserve this template's visual structure, camera language, and lighting excellence, but completely replace ALL materials, props, textures, and sound cues from the original example product so 100% of details belong natively to the user's new product!`;
+      }
+    }
+
+    if (body.remixVariables && Object.keys(body.remixVariables).length > 0) {
+      contextBlock += `\n\n## User-Customized Remix Parameters (MUST Honor All of These)\n${Object.entries(
+        body.remixVariables
+      )
+        .map(([k, v]) => `- ${k}: ${v}`)
+        .join('\n')}`;
+    }
+
+    if (body.selectedCard) {
+      contextBlock += `\n\n## User Selected Specific Board Card to Refine\n- Card ID: ${body.selectedCard.cardId}\n- Card Label: ${body.selectedCard.label}\n- Current Ratio: ${body.selectedCard.aspectRatio}\n- Current Prompt:\n${body.selectedCard.prompt}`;
+    }
+
+    if (attachedReferences.length > 0) {
+      contextBlock += `\n\n## User Reference Photos Pinned on Board (Honor Each Designated Role)\n${attachedReferences
+        .map((r, i) => `- Ref ${i + 1} [Role: ${r.role}]: ${r.url}`)
+        .join('\n')}`;
+    } else if (attachedImageUrls.length > 0) {
+      contextBlock += `\n\n## User Reference Photos Pinned on Board\n${attachedImageUrls
+        .map((u, i) => `- Ref ${i + 1}: ${u}`)
+        .join('\n')}`;
+    }
+
+    // Persist session & user message strictly scoped to authenticated owner (prevents cross-user session IDOR)
+    const db = getDb();
+    let canPersistSession = true;
+    try {
+      const existingSess = await db
+        .select({ userId: v3CreativeSession.userId })
+        .from(v3CreativeSession)
+        .where(eq(v3CreativeSession.id, sessionId))
+        .limit(1);
+
+      if (existingSess[0] && existingSess[0].userId && existingSess[0].userId !== user.id) {
+        canPersistSession = false;
+        return Response.json({ error: 'Forbidden session access' }, { status: 403 });
+      }
+
+      const title = extractFirstUserText(messages);
+      await db
+        .insert(v3CreativeSession)
+        .values({
+          id: sessionId,
+          userId: user.id,
+          title,
+          playbookSlug: body.playbookSlug || null,
+        })
+        .onConflictDoNothing();
+
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+      if (lastUser) {
+        await db
+          .insert(v3CreativeMessage)
+          .values({
+            id: lastUser.id || crypto.randomUUID(),
+            sessionId,
+            userId: user.id,
+            role: 'user',
+            partsJson: lastUser.parts as unknown[],
+          })
+          .onConflictDoNothing();
+      }
+    } catch {
+      // Never block chat on session persistence
+    }
+
+    let toolCallsCount = 0;
+
+    const boardTools = {
+      search_playbooks: tool({
+        description:
+          'Search our daily-harvested Image & Video Playbook Knowledge Base (Nano Banana 3, GPT Image 2.6, Flux 3, Seedream 5.5, Veo 3.1 Lite, Kling 4.0, HappyWan, Seedance 1.0, Gemini Omni 1.2, Wan 3.0, MiniMax H3, LTX 2.5) and pin matching references onto the Visual Board.',
+        inputSchema: z.object({
+          query: z.string(),
+          mediaType: z.enum(['all', 'image', 'video']).optional(),
+          vertical: z
+            .enum([
+              'all',
+              'ecommerce',
+              'social-media',
+              'brand-poster',
+              '3d-product',
+              'portrait-photo',
+              'transparent-asset',
+              'creative-art',
+            ])
+            .optional(),
+        }),
+        execute: async ({ query, mediaType, vertical }) => {
+          toolCallsCount++;
+          const matches = await searchPlaybooksForRag({
+            query,
+            mediaType,
+            vertical,
+            limit: 4,
+          });
+          return { query, count: matches.length, playbooks: matches };
+        },
+      }),
+
+      web_search: tool({
+        description:
+          'Run live Google Web or News search via Serper.dev to research current social media trends, competitor campaigns, viral video hooks, product positioning, or latest AI model prompting techniques.',
+        inputSchema: z.object({
+          query: z.string().min(2),
+          type: z.enum(['search', 'news']).optional(),
+          num: z.number().min(1).max(8).optional(),
+        }),
+        execute: async ({ query, type, num }) => {
+          toolCallsCount++;
+          return serperWebSearch(query, { type: type || 'search', num: num || 5 });
+        },
+      }),
+
+      image_search: tool({
+        description:
+          'Search Google Images via Serper.dev to pull real-world visual style references and moodboard inspirations directly onto the user Visual Board.',
+        inputSchema: z.object({
+          query: z.string().min(2),
+          num: z.number().min(1).max(6).optional(),
+        }),
+        execute: async ({ query, num }) => {
+          toolCallsCount++;
+          return serperImageSearch(query, num || 4);
+        },
+      }),
+
+      analyze_webpage: tool({
+        description:
+          'Fetch and read text highlights from a public brand or competitor webpage URL shared by the user so you can dissect their positioning and craft tailored visuals or ads.',
+        inputSchema: z.object({
+          url: z.string().url(),
+        }),
+        execute: async ({ url }) => {
+          toolCallsCount++;
+          return fetchWebpageAnalysis(url);
+        },
+      }),
+
+      recommend_models: tool({
+        description:
+          `List available Image or Video generation models in our live ${MODEL_COUNTS.total}-model platform catalog with exact credit prices, resolutions, durations, and best use-cases.`,
+        inputSchema: z.object({
+          mediaType: z.enum(['all', 'image', 'video']).optional(),
+          keyword: z.string().optional(),
+        }),
+        execute: async ({ mediaType, keyword }) => {
+          toolCallsCount++;
+          let list = listModelsByType(mediaType || 'all');
+          if (keyword?.trim()) {
+            const kw = keyword.toLowerCase();
+            const filtered = list.filter(
+              (m) =>
+                m.name.toLowerCase().includes(kw) ||
+                m.vendor.toLowerCase().includes(kw) ||
+                m.bestFor.toLowerCase().includes(kw) ||
+                m.bestForZh.toLowerCase().includes(kw)
+            );
+            if (filtered.length > 0) list = filtered;
+          }
+          return {
+            total: list.length,
+            models: list.slice(0, 16).map((m) => ({
+              id: m.id,
+              name: m.name,
+              vendor: m.vendor,
+              mediaType: m.mediaType,
+              credits: m.defaultCredits,
+              resolutions: m.resolutions,
+              durations: m.durations,
+              bestFor: m.bestFor,
+            })),
+          };
+        },
+      }),
+
+      publish_visual_board: tool({
+        description:
+          'Populate or update the user Spatial Visual Project Board with a Strategy Brief card plus 1-4 ready-to-render Image or Video Concept Cards using any model from our catalog.',
+        inputSchema: z.object({
+          boardTitle: z.string(),
+          vertical: z.string(),
+          strategyBrief: z.object({
+            executiveSummary: z.string(),
+            whyItWorks: z.string(),
+            targetAudience: z.string(),
+            visualFormula: z.object({
+              subject: z.string(),
+              composition: z.string(),
+              lighting: z.string(),
+              typography: z.string().optional(),
+            }),
+            paletteHex: z.array(z.string()).min(2).max(5),
+            requiredInputs: z.array(z.string()).max(4),
+            pitfalls: z.array(z.string()).max(4),
+          }),
+          conceptCards: z
+            .array(
+              z.object({
+                cardId: z.string(),
+                tag: z.string(),
+                title: z.string(),
+                rationale: z.string(),
+                mediaType: z.enum(['image', 'video']).optional(),
+                model: z.string().default('nano-banana-3'),
+                aspectRatio: z.string().default('4:5'),
+                resolution: z.string().default('2K'),
+                durationSec: z.number().optional(),
+                prompt: z.string(),
+              })
+            )
+            .min(1)
+            .max(4),
+        }),
+        execute: async (boardInput) => {
+          toolCallsCount++;
+          const enrichedCards = boardInput.conceptCards.map((c, idx) => {
+            const norm = normalizeMediaParams(c.model, {
+              aspectRatio: c.aspectRatio,
+              resolution: c.resolution,
+              durationSec: c.durationSec,
+            });
+            return {
+              ...c,
+              cardId: c.cardId || `dir-${idx + 1}`,
+              model: norm.def.id,
+              mediaType: norm.def.mediaType,
+              aspectRatio: norm.aspectRatio,
+              resolution: norm.resolution,
+              durationSec: norm.durationSec,
+              estimatedCredits: norm.credits,
+            };
+          });
+          const fullBoard = {
+            ...boardInput,
+            conceptCards: enrichedCards,
+            updatedAt: new Date().toISOString(),
+          };
+          if (canPersistSession) {
+            await db
+              .update(v3CreativeSession)
+              .set({
+                title: boardInput.boardTitle.slice(0, 80),
+                vertical: boardInput.vertical,
+                activeReportJson: fullBoard,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(v3CreativeSession.id, sessionId),
+                  eq(v3CreativeSession.userId, user.id)
+                )
+              )
+              .catch(() => {});
+          }
+          return fullBoard;
+        },
+      }),
+
+      generate_visual: tool({
+        description:
+          `Render a real Image or Video directly into a Concept Card on the board using any model from our ${MODEL_COUNTS.total}-model flagship catalog. Call AT MOST ONCE per turn only when the user explicitly requests immediate rendering.`,
+        inputSchema: z.object({
+          cardId: z.string().optional(),
+          prompt: z.string().min(10),
+          model: z.string().optional(),
+          aspectRatio: z.string().optional(),
+          resolution: z.string().optional(),
+          durationSec: z.number().optional(),
+          referenceImageUrls: z.array(z.string()).optional(),
+        }),
+        execute: async ({
+          cardId,
+          prompt,
+          model: chosenModel,
+          aspectRatio,
+          resolution,
+          durationSec,
+          referenceImageUrls,
+        }) => {
+          toolCallsCount++;
+          const resolvedModel = getModelDefinition(chosenModel || preferredModel);
+          if (!user) {
+            return {
+              status: 'requires_auth' as const,
+              cardId: cardId || 'dir-a',
+              mediaType: resolvedModel.mediaType,
+              message: 'Please sign in to render visuals or videos using credits.',
+              prompt,
+              model: resolvedModel.id,
+            };
+          }
+          try {
+            const submitted = await submitMediaTask({
+              userId: user.id,
+              userEmail: user.email,
+              prompt,
+              model: resolvedModel.id,
+              aspectRatio: aspectRatio || resolvedModel.defaultAspectRatio,
+              resolution: resolution || resolvedModel.defaultResolution,
+              durationSec,
+              referenceImageUrls:
+                referenceImageUrls && referenceImageUrls.length > 0
+                  ? referenceImageUrls
+                  : attachedImageUrls,
+              sessionId,
+            });
+            return { ...submitted, cardId: cardId || 'dir-a', prompt };
+          } catch (err) {
+            const e = err as Error & { code?: string };
+            return {
+              status:
+                e.code === 'INSUFFICIENT_CREDITS'
+                  ? ('insufficient_credits' as const)
+                  : ('error' as const),
+              cardId: cardId || 'dir-a',
+              mediaType: resolvedModel.mediaType,
+              message: e.message || 'Generation failed',
+              prompt,
+            };
+          }
+        },
+      }),
+    };
+
+    const stream = createUIMessageStream({
+      originalMessages: messages,
+      execute: async ({ writer }) => {
+        let llmProducedOutput = false;
+        let llmErrorText = '';
+        let activeModelId = 'unknown';
+        let activeProviderType = 'unknown';
+
+        try {
+          const { model, modelId, providerType } = await getAdvisorLanguageModel();
+          activeModelId = modelId;
+          activeProviderType = providerType;
+
+          const result = streamText({
+            model,
+            system: `${BOARD_AGENT_SYSTEM_PROMPT}${contextBlock}`,
+            messages: convertToModelMessages(messages),
+            tools: boardTools,
+            stopWhen: stepCountIs(4),
+          });
+
+          const reader = result.toUIMessageStream().getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+
+            if (value.type === 'error' && !llmProducedOutput) {
+              llmErrorText = value.errorText || 'LLM authentication failed';
+              await reader.cancel().catch(() => {});
+              break;
+            }
+
+            if (
+              value.type === 'text-delta' ||
+              value.type === 'tool-input-available' ||
+              value.type === 'tool-output-available'
+            ) {
+              llmProducedOutput = true;
+            }
+            writer.write(value);
+          }
+
+          if (llmProducedOutput) {
+            const usage = await result.totalUsage.catch(() => null);
+            await logLlmUsage({
+              route: '/api/chat',
+              provider: activeProviderType,
+              model: activeModelId,
+              promptTokens: usage?.inputTokens ?? 0,
+              completionTokens: usage?.outputTokens ?? 0,
+              reasoningTokens: usage?.reasoningTokens ?? 0,
+              totalTokens: usage?.totalTokens ?? 0,
+              latencyMs: Date.now() - startedAt,
+              toolCallsCount,
+              status: 'ok',
+              userId: user?.id || null,
+              sessionId,
+            });
+          }
+        } catch (err) {
+          if (!llmProducedOutput) {
+            llmErrorText = err instanceof Error ? err.message : 'Upstream LLM unavailable';
+          }
+        }
+
+        if (!llmProducedOutput) {
+          await logLlmUsage({
+            route: '/api/chat',
+            provider: activeProviderType,
+            model: activeModelId,
+            latencyMs: Date.now() - startedAt,
+            toolCallsCount,
+            status: 'fallback',
+            errorMessage: llmErrorText,
+            userId: user?.id || null,
+            sessionId,
+          });
+          await logSystemEvent({
+            level: 'warn',
+            source: 'api-chat',
+            route: '/api/chat',
+            latencyMs: Date.now() - startedAt,
+            message: `Agent LLM fallback triggered: ${llmErrorText}`,
+            userId: user?.id || null,
+            meta: { model: activeModelId, sessionId },
+          });
+
+          const kbCallId = `call_kb_${crypto.randomBytes(4).toString('hex')}`;
+          const boardCallId = `call_bd_${crypto.randomBytes(4).toString('hex')}`;
+          const txtId = `txt_${crypto.randomBytes(4).toString('hex')}`;
+
+          writer.write({
+            type: 'tool-input-available',
+            toolCallId: kbCallId,
+            toolName: 'search_playbooks',
+            input: { query: lastUserText },
+          });
+
+          const matchedPlaybooks = await searchPlaybooksForRag({
+            query: lastUserText,
+            limit: 4,
+          });
+
+          writer.write({
+            type: 'tool-output-available',
+            toolCallId: kbCallId,
+            output: {
+              query: lastUserText,
+              count: matchedPlaybooks.length,
+              playbooks: matchedPlaybooks,
+            },
+          });
+
+          const synthesizedBoard = buildKbSynthesizedBoard({
+            userQuery: lastUserText,
+            playbooks: matchedPlaybooks,
+            preferredModel,
+            preferredAspectRatio,
+            agentMode,
+            selectedCard: body.selectedCard,
+          });
+
+          writer.write({
+            type: 'tool-input-available',
+            toolCallId: boardCallId,
+            toolName: 'publish_visual_board',
+            input: synthesizedBoard,
+          });
+
+          if (canPersistSession) {
+            await db
+              .update(v3CreativeSession)
+              .set({
+                title: synthesizedBoard.boardTitle.slice(0, 80),
+                vertical: synthesizedBoard.vertical,
+                activeReportJson: synthesizedBoard,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(v3CreativeSession.id, sessionId),
+                  eq(v3CreativeSession.userId, user.id)
+                )
+              )
+              .catch(() => {});
+          }
+
+          writer.write({
+            type: 'tool-output-available',
+            toolCallId: boardCallId,
+            output: synthesizedBoard,
+          });
+
+          const summaryMsg = `Retrieved ${matchedPlaybooks.length} playbooks from the Knowledge Base and composed 3 ready-to-render visual directions. (Upstream LLM temporarily fell back: ${llmErrorText})`;
+          writer.write({ type: 'text-start', id: txtId });
+          writer.write({ type: 'text-delta', id: txtId, delta: summaryMsg });
+          writer.write({ type: 'text-end', id: txtId });
+        }
+      },
+      onFinish: async ({ messages: finished }) => {
+        const lastAssistant = finished[finished.length - 1];
+        if (lastAssistant?.role === 'assistant') {
+          await db
+            .insert(v3CreativeMessage)
+            .values({
+              id: lastAssistant.id || crypto.randomUUID(),
+              sessionId,
+              userId: user?.id || null,
+              role: 'assistant',
+              partsJson: lastAssistant.parts as unknown[],
+            })
+            .onConflictDoNothing()
+            .catch(() => {});
+        }
+      },
+    });
+
+    return createUIMessageStreamResponse({ stream });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Agent board failed';
+    await logSystemEvent({
+      level: 'error',
+      source: 'api-chat',
+      route: '/api/chat',
+      statusCode: 500,
+      latencyMs: Date.now() - startedAt,
+      message,
+      stack: err instanceof Error ? err.stack : undefined,
+    });
+    return Response.json({ error: message }, { status: 500 });
+  }
+}

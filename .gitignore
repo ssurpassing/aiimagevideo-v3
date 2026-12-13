@@ -1,0 +1,14 @@
+node_modules
+.next
+.env
+.env.*
+deploy/.env
+deploy/.env.*
+.vercel
+*.log
+*.sql
+*.sql.gz
+*.sql.gz.enc
+*.dump
+backups/
+tsconfig.tsbuildinfo

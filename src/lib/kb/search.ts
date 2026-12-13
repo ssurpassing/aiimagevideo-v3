@@ -1,0 +1,175 @@
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { getSwrCached } from '@/lib/cache/server-cache';
+import { getDb } from '@/lib/db';
+import { v3KbPlaybook } from '@/lib/db/schema';
+
+export const VERTICALS = [
+  { id: 'all', label: 'All Verticals', labelZh: '全部垂类' },
+  { id: 'ecommerce', label: 'E-commerce Hero', labelZh: '电商主图' },
+  { id: 'social-media', label: 'Social & Bento', labelZh: '社媒信息图' },
+  { id: 'brand-poster', label: 'Brand Posters', labelZh: '品牌海报' },
+  { id: '3d-product', label: '3D & Studio Product', labelZh: '3D 与静物' },
+  { id: 'portrait-photo', label: 'Editorial Portrait', labelZh: '质感人像' },
+  { id: 'transparent-asset', label: 'Cutout & Layers', labelZh: '透明切图' },
+  { id: 'creative-art', label: 'Concept Visuals', labelZh: '创意视觉' },
+] as const;
+
+export async function countPublishedPlaybooks(): Promise<number> {
+  return getSwrCached(
+    'kb:count:published',
+    { ttlMs: 120_000, staleMs: 600_000 },
+    async () => {
+      const db = getDb();
+      const res = await db
+        .select({ total: count() })
+        .from(v3KbPlaybook)
+        .where(eq(v3KbPlaybook.status, 'published'));
+      return Number(res[0]?.total || 0);
+    }
+  );
+}
+
+export async function listPublishedPlaybooks(params?: {
+  q?: string;
+  vertical?: string;
+  mediaType?: 'all' | 'image' | 'video';
+  limit?: number;
+}) {
+  const limit = Math.min(80, Math.max(1, params?.limit || 36));
+  const qClean = (params?.q || '').trim().toLowerCase();
+  const vertical = params?.vertical || 'all';
+  const mediaType = params?.mediaType || 'all';
+  const cacheKey = `kb:list:${mediaType}:${vertical}:${limit}:${qClean}`;
+
+  return getSwrCached(cacheKey, { ttlMs: 120_000, staleMs: 600_000 }, async () => {
+    const db = getDb();
+    const conditions = [eq(v3KbPlaybook.status, 'published')];
+
+    if (vertical !== 'all') {
+      conditions.push(eq(v3KbPlaybook.vertical, vertical));
+    }
+    if (mediaType !== 'all') {
+      conditions.push(eq(v3KbPlaybook.mediaType, mediaType));
+    }
+
+    if (qClean) {
+      const like = `%${qClean}%`;
+      conditions.push(
+        or(
+          ilike(v3KbPlaybook.title, like),
+          ilike(v3KbPlaybook.titleZh, like),
+          ilike(v3KbPlaybook.summary, like),
+          ilike(v3KbPlaybook.promptTemplate, like)
+        )!
+      );
+    }
+
+    return db
+      .select()
+      .from(v3KbPlaybook)
+      .where(and(...conditions))
+      .orderBy(
+        sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
+        desc(v3KbPlaybook.qualityScore),
+        desc(v3KbPlaybook.publishedAt)
+      )
+      .limit(limit);
+  });
+}
+
+export async function getPlaybookBySlug(slug: string) {
+  return getSwrCached(`kb:slug:${slug}`, { ttlMs: 120_000, staleMs: 600_000 }, async () => {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(v3KbPlaybook)
+      .where(and(eq(v3KbPlaybook.slug, slug), eq(v3KbPlaybook.status, 'published')))
+      .limit(1);
+    return rows[0] || null;
+  });
+}
+
+/**
+ * RAG retriever invoked by the Chatbox Creative Advisor Agent.
+ */
+export async function searchPlaybooksForRag(params: {
+  query: string;
+  vertical?: string;
+  mediaType?: 'all' | 'image' | 'video';
+  limit?: number;
+}) {
+  const db = getDb();
+  const limit = Math.min(8, Math.max(1, params.limit || 4));
+  const cleanQuery = params.query.trim();
+
+  // Extract meaningful search terms for robust English + Chinese matching
+  const tokens = cleanQuery
+    .toLowerCase()
+    .split(/[\s,，。；;、/]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2)
+    .slice(0, 6);
+
+  const conditions = [eq(v3KbPlaybook.status, 'published')];
+  if (params.vertical && params.vertical !== 'all') {
+    conditions.push(eq(v3KbPlaybook.vertical, params.vertical));
+  }
+  if (params.mediaType && params.mediaType !== 'all') {
+    conditions.push(eq(v3KbPlaybook.mediaType, params.mediaType));
+  }
+
+  if (tokens.length > 0) {
+    const tokenMatchers = tokens.map((tok) => {
+      const like = `%${tok}%`;
+      return or(
+        ilike(v3KbPlaybook.title, like),
+        ilike(v3KbPlaybook.titleZh, like),
+        ilike(v3KbPlaybook.summary, like),
+        ilike(v3KbPlaybook.vertical, like),
+        ilike(v3KbPlaybook.promptTemplate, like)
+      )!;
+    });
+    conditions.push(or(...tokenMatchers)!);
+  }
+
+  let rows = await db
+    .select()
+    .from(v3KbPlaybook)
+    .where(and(...conditions))
+    .orderBy(
+      sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
+      desc(v3KbPlaybook.qualityScore)
+    )
+    .limit(limit);
+
+  // Graceful fallback to top flagship playbooks if query is very niche
+  if (rows.length === 0) {
+    rows = await db
+      .select()
+      .from(v3KbPlaybook)
+      .where(eq(v3KbPlaybook.status, 'published'))
+      .orderBy(
+        sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
+        desc(v3KbPlaybook.qualityScore)
+      )
+      .limit(limit);
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    titleZh: r.titleZh,
+    vertical: r.vertical,
+    mediaType: r.mediaType,
+    modelFamily: r.modelFamily,
+    summary: r.summary,
+    qualityScore: r.qualityScore,
+    aspectRatio: r.aspectRatio,
+    previewImageUrl: r.previewImageUrl || r.referenceImageUrl,
+    techniques: r.techniquesJson,
+    variables: r.variablesJson,
+    report: r.reportJson,
+    promptTemplate: r.promptTemplate,
+  }));
+}
