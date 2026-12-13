@@ -4,6 +4,8 @@ node_modules
 .env.*
 deploy/.env
 deploy/.env.*
+deploy/LOCAL_SECRETS.md
+*.local.md
 .vercel
 *.log
 *.sql
