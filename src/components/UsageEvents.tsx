@@ -9,6 +9,10 @@ export function track(kind: string, subject = '') {
     const visitor = sessionStorage.getItem('v3_visit') || crypto.randomUUID();
     sessionStorage.setItem('v3_visit', visitor);
     const ref = document.referrer && new URL(document.referrer).hostname;
+    if (kind === 'view' && !document.cookie.includes('aiiv_ref=')) {
+      const source = ref && ref !== location.hostname ? ref : 'directVisit';
+      document.cookie = `aiiv_ref=${source}; Max-Age=1800; Path=/; SameSite=Lax; Secure`;
+    }
     void fetch('/api/usage', {
       method: 'POST',
       keepalive: true,

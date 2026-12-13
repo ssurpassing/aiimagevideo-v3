@@ -1,3 +1,4 @@
+import { record } from '@/lib/ops/events';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { headers } from 'next/headers';
@@ -5,6 +6,11 @@ import { and, eq, gt, isNull, or } from 'drizzle-orm';
 import crypto from 'crypto';
 import { getAppBaseUrl, getDb, getRuntimeConfigs } from '@/lib/db';
 import * as schema from '@/lib/db/schema';
+
+function country(headers?: Headers) {
+  const code = headers?.get('cf-ipcountry');
+  return code && /^[A-Z]{2}$/.test(code) && code !== 'XX' ? code : null;
+}
 
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET || process.env.BETTER_AUTH_SECRET || '';
@@ -27,7 +33,7 @@ export async function getAuth() {
       'https://www.aiimagevideo.io',
       'https://v3.aiimagevideo.io',
       'http://localhost:3005',
-    ])
+    ]),
   );
 
   const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
@@ -52,6 +58,40 @@ export async function getAuth() {
         verification: schema.verification,
       },
     }),
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user, ctx) => {
+            const ref = ctx?.getCookie?.('aiiv_ref') || '';
+            await record('registration', /^[a-z0-9.-]{1,160}$/i.test(ref) ? ref : '', user.id, {
+              country: country(ctx?.headers ?? ctx?.request?.headers),
+            });
+          },
+        },
+      },
+      session: {
+        create: {
+          after: async (session, ctx) => {
+            const path = ctx?.path || '';
+            const method = path.startsWith('/callback/')
+              ? 'google'
+              : ['/sign-in/email', '/sign-up/email'].includes(path)
+                ? 'credential'
+                : '';
+            const device = !session.userAgent
+              ? null
+              : /mobile|android|ipad/i.test(session.userAgent)
+                ? 'mobile'
+                : 'desktop';
+            await record('login', method, session.userId, {
+              sid: session.id,
+              device,
+              country: country(ctx?.headers ?? ctx?.request?.headers),
+            });
+          },
+        },
+      },
+    },
     advanced: {
       database: {
         generateId: () => crypto.randomUUID(),
@@ -99,14 +139,12 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       .where(
         and(
           eq(schema.userRole.userId, res.user.id),
-          or(isNull(schema.userRole.expiresAt), gt(schema.userRole.expiresAt, now))
-        )
+          or(isNull(schema.userRole.expiresAt), gt(schema.userRole.expiresAt, now)),
+        ),
       );
 
     const isAdmin = roles.some(
-      (r) =>
-        (r.name === 'admin' || r.name === 'super_admin') &&
-        (!r.status || r.status === 'active')
+      (r) => (r.name === 'admin' || r.name === 'super_admin') && (!r.status || r.status === 'active'),
     );
 
     return {

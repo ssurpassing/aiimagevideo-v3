@@ -1,19 +1,16 @@
-import { record } from '@/lib/ops/events';
+import { directoryQuery, directoryCsv } from '@/lib/ops/directory';
+import { ensureOps, record } from '@/lib/ops/events';
 import crypto from 'crypto';
-import { and, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import {
   consumeUserCredits,
   getUserCreditSummary,
   grantUserCredits,
-  toCreditNum,
 } from '@/lib/billing/credits';
 import { getDb } from '@/lib/db';
 import {
-  aiTask,
-  credit,
   role,
-  subscription,
   user,
   userRole,
 } from '@/lib/db/schema';
@@ -24,111 +21,16 @@ export async function GET(req: Request) {
     return Response.json({ error: 'Admin access required' }, { status: 401 });
   }
 
-  const url = new URL(req.url);
-  const q = (url.searchParams.get('q') || '').trim();
-  const rawLimit = Number(url.searchParams.get('limit') || 50);
-  const limit = Math.min(100, Math.max(10, Number.isFinite(rawLimit) ? Math.floor(rawLimit) : 50));
-
-  const db = getDb();
-  const now = new Date();
-
-  const users = await db
-    .select({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      image: user.image,
-      createdAt: user.createdAt,
-    })
-    .from(user)
-    .where(
-      q
-        ? or(ilike(user.email, `%${q}%`), ilike(user.name, `%${q}%`))
-        : undefined
-    )
-    .orderBy(desc(user.createdAt))
-    .limit(limit);
-
-  const [roleRows, creditSums, subRows, taskCounts] = await Promise.all([
-    db
-      .select({
-        userId: userRole.userId,
-        roleName: role.name,
-      })
-      .from(userRole)
-      .innerJoin(role, eq(userRole.roleId, role.id)),
-    db
-      .select({
-        userId: credit.userId,
-        balance: sql<string>`coalesce(sum(${credit.remainingCredits}), 0)`,
-      })
-      .from(credit)
-      .where(
-        and(
-          eq(credit.transactionType, 'grant'),
-          eq(credit.status, 'active'),
-          gt(credit.remainingCredits, '0'),
-          or(isNull(credit.expiresAt), gt(credit.expiresAt, now))
-        )
-      )
-      .groupBy(credit.userId),
-    db
-      .select({
-        userId: subscription.userId,
-        planName: subscription.planName,
-        status: subscription.status,
-        amount: subscription.amount,
-        interval: subscription.interval,
-        currentPeriodEnd: subscription.currentPeriodEnd,
-      })
-      .from(subscription)
-      .where(eq(subscription.status, 'active')),
-    db
-      .select({
-        userId: aiTask.userId,
-        total: count(),
-      })
-      .from(aiTask)
-      .groupBy(aiTask.userId),
-  ]);
-
-  const roleMap = new Map<string, string[]>();
-  for (const r of roleRows) {
-    const arr = roleMap.get(r.userId) || [];
-    arr.push(r.roleName);
-    roleMap.set(r.userId, arr);
+  await ensureOps();
+  const params = new URL(req.url).searchParams;
+  const [result] = await getDb().execute(directoryQuery(params));
+  const headers = { 'Cache-Control': 'private, no-store' };
+  if (params.get('export') === 'csv') {
+    return new Response(directoryCsv(result.users as Record<string, unknown>[]), {
+      headers: { ...headers, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="users.csv"' },
+    });
   }
-
-  const creditMap = new Map<string, number>();
-  for (const c of creditSums) {
-    creditMap.set(c.userId, Math.round(toCreditNum(c.balance) * 100) / 100);
-  }
-
-  const subMap = new Map<string, (typeof subRows)[number]>();
-  for (const s of subRows) {
-    if (!subMap.has(s.userId)) subMap.set(s.userId, s);
-  }
-
-  const taskMap = new Map<string, number>();
-  for (const t of taskCounts) {
-    taskMap.set(t.userId, Number(t.total || 0));
-  }
-
-  const enriched = users.map((u) => {
-    const roles = roleMap.get(u.id) || [];
-    const sub = subMap.get(u.id) || null;
-    return {
-      ...u,
-      roles,
-      isAdmin: roles.includes('admin') || roles.includes('super_admin'),
-      balance: creditMap.get(u.id) || 0,
-      activeSubscription: sub,
-      taskCount: taskMap.get(u.id) || 0,
-    };
-  });
-
-  return Response.json({ users: enriched, total: enriched.length });
+  return Response.json(result, { headers });
 }
 
 export async function POST(req: Request) {

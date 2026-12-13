@@ -60,7 +60,7 @@ type Snapshot = {
   cleanup: Row;
   history: (Row & { data: { target?: string; value?: number; stats?: Row[]; deleted?: number } })[];
 } & Record<
-  'recent' | 'tasks' | 'samples' | 'runs' | 'timeline' | 'reports' | 'services' | 'models' | 'grants',
+  'recent' | 'tasks' | 'samples' | 'runs' | 'timeline' | 'reports' | 'services' | 'models' | 'grants' | 'logins' | 'orders' | 'ledger',
   Row[]
 >;
 type Translate = (key: string) => string;
@@ -984,6 +984,17 @@ function Desk({ params }: { params: string }) {
                 )}
               </Panel>
               <Panel title={t('models')}>{rows(['model', 'total', 'done'], d.models)}</Panel>
+            </div>
+            <Panel title={t('dirLogins')}>
+              {table(['at','dirMethod','dirDevice','dirCountry'], d.logins.map(r => [
+                date(r.at), t(String(r.method || 'dirUnknown')), t(String(r.device || 'dirUnknown')), r.country || '—',
+              ]))}
+            </Panel>
+            <div className={styles.pair}>
+              <Panel title={t('dirOrders')}>
+                {table(['at','dirOrder','dirPaid'], d.orders.map(r => [date(r.at),r.reference,usd(num(r.usd))]))}
+              </Panel>
+              <Panel title={t('dirLedger')}>{rows(['at','kind','credits'], d.ledger)}</Panel>
             </div>
             <Panel title={t('history')}>{rows(['at', 'kind', 'subject'], d.timeline)}</Panel>
           </>

@@ -1,3 +1,4 @@
+import { loginHistory, receipts } from './directory';
 import { sql } from 'drizzle-orm';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { MODEL_CATALOG } from '@/lib/ai/model-catalog';
@@ -27,8 +28,10 @@ export async function readOps(p: URLSearchParams) {
     end = new Date(range.end).toISOString();
   if (mode === 'user' && id) {
     const [person] = await db.execute(sql`select id,name,email,created_at joined,
-     (select max(at) from v3_ops_event where actor=u.id and kind in ('active','view')) seen,
-     (select coalesce(sum(coalesce(payment_amount,amount)),0)/100.0 from "order" where user_id=u.id and status='paid' and left(order_no,6)='v3ord_') revenue,
+     greatest((select max(at) from v3_ops_event where actor=u.id and kind in ('active','view','direct','plan','remix','download','frame')),
+       (select max(at) from (${loginHistory}) l where user_id=u.id),
+       (select max(created_at) at time zone 'UTC' from ai_task where user_id=u.id)) seen,
+     (select coalesce(sum(usd),0) from (${receipts}) r where user_id=u.id) revenue,
      (select coalesce(sum(cost_credits),0) from ai_task where user_id=u.id and status='completed') credits,
      (select plan_name from subscription where user_id=u.id and status='active' order by created_at desc limit 1) plan,
      (select max(current_period_end) from subscription where user_id=u.id and status='active') expires,
@@ -49,7 +52,10 @@ export async function readOps(p: URLSearchParams) {
     const models = await db.execute(
       sql`select model,count(*) total,count(*) filter(where status='completed') done from ai_task where user_id=${id} group by model order by total desc`,
     );
-    return { person, timeline, grants, models };
+    const logins = await db.execute(sql`select at,method,device,country from (${loginHistory}) l where user_id=${id} order by at desc limit 20`);
+    const orders = await db.execute(sql`select at,reference,usd,kind from (${receipts}) r where user_id=${id} order by at desc limit 50`);
+    const ledger = await db.execute(sql`select created_at at time zone 'UTC' as at,transaction_scene kind,credits from credit where user_id=${id} order by created_at desc limit 50`);
+    return { person, timeline, grants, models, logins, orders, ledger };
   }
   if (mode === 'queue') {
     const q = (p.get('q') || '').trim().slice(0, 100),

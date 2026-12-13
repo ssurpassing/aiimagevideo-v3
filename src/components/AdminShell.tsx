@@ -47,7 +47,7 @@ export function AdminShell({
   const groups = [
     ['operations', ['overview', 'reports', 'snapshot']],
     ['system', ['health', 'models', 'queue', 'storage', 'telemetry', 'tasks']],
-    ['audience', ['growth', 'creations', 'users', 'analytics']],
+    ['audience', ['users', 'growth', 'creations', 'analytics']],
     ['money', ['finance', 'billing']],
     ['content', ['seo', 'playbooks', 'kb', 'settings', 'audit']],
   ] as const;
@@ -63,7 +63,7 @@ export function AdminShell({
     tasks: [ImageIcon, t.admin.tasks],
     creations: [MessagesSquare, opsText(locale, 'creations')],
     growth: [ChartNoAxesCombined],
-    users: [Users, t.admin.users],
+    users: [Users, opsText(locale, 'directory')],
     analytics: [Sparkles, t.admin.analytics],
     finance: [Wallet],
     billing: [CreditCard, t.admin.billing],

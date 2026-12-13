@@ -1,3 +1,4 @@
+import { directoryQuery, directoryCsv } from '../src/lib/ops/directory';
 import { creationDetail, creationList, filters, presentCreation } from '../src/lib/ops/creations';
 import { adminLocale, SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
 import { opsText } from '../src/lib/i18n/ui-extra';
@@ -9,6 +10,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import {
+  session,
+  account,
   aiTask,
   order,
   credit,
@@ -38,6 +41,8 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
   const pg = new PGlite();
   t.after(() => pg.close());
   for (const table of [
+    session,
+    account,
     aiTask,
     order,
     credit,
@@ -73,6 +78,30 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
  ('b','direct','','{"visitor":"v"}',now()-interval '6 minutes'), ('b','view','/pricing','{"visitor":"v"}',now()-interval '3 minutes');
  `);
   const db = drizzle(pg);
+  await pg.exec(`
+    insert into account(user_id,provider_id) values ('a','google'),('a','credential');
+    insert into "session"(id,user_id,created_at,expires_at,token) values
+      ('s','a',now(),now()+interval '1 hour','private-token'),('s2','a',now()-interval '3 days',now()-interval '1 day','private-token');
+    insert into v3_ops_event(actor,kind,subject,data) values ('a','login','google','{"sid":"s"}');
+  `);
+  const directory = async (params: string) => (await db.execute(directoryQuery(new URLSearchParams(params)))).rows[0];
+  const list = await directory('sort=paid');
+  assert.equal(list.total, 2);
+  assert.equal(list.valid, 1);
+  const [first] = list.users as Record<string,unknown>[];
+  assert.equal(first.paid, 99);
+  assert.equal(first.frequency, 2);
+  assert.equal(first.sessions, 1);
+  assert.equal(first.method, 'google');
+  assert.ok(!JSON.stringify(list).includes('private-token'));
+  assert.equal((await directory('tier=pack&provider=google&activity=valid')).total, 1);
+  assert.equal((await directory('tier=member&activity=missing')).total, 1);
+  assert.deepEqual((await directory('page=2')).users, []);
+  assert.equal((await directory('q=%25')).total, 0);
+  assert.ok(directoryCsv([{name:' =cmd'}]).includes("' =cmd"));
+  await pg.exec('delete from "session"');
+  assert.equal((await directory('activity=valid')).total, 0);
+  assert.equal((await directory('activity=week')).total, 1);
   assert.equal(Number((await db.execute(alertSQL)).rows[0].refunds), 0);
   assert.equal((await db.execute(serviceSQL)).rows[0].service, 'Kie · image');
   assert.deepEqual(changes({ cpu: 90, ram: 90 }, { ram: 91, disk: 88 }), [

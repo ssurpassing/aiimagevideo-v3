@@ -123,7 +123,7 @@ export async function monitor() {
       await dailyAnalysis(locale).catch(() => record('service', 'AI report', null, { ok: false }));
     }
     await db.execute(
-      sql`delete from v3_ops_event where at<now()-interval '210 days' and kind not in ('audit','daily','alert','resolved')`,
+      sql`delete from v3_ops_event where at<now()-interval '210 days' and kind not in ('audit','daily','alert','resolved','registration')`,
     );
   }
 }
