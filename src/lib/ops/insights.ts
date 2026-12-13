@@ -1,3 +1,4 @@
+import { briefQuery } from './briefs';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import { excluded } from './events';
@@ -42,7 +43,8 @@ export const intentSQL = sql`with messages as (
 
 export async function insights() {
   const db = getDb();
-  const [segments, intents, [covers], failures] = await Promise.all([
+  const now = Date.now();
+  const [segments, intents, [covers], failures, briefs] = await Promise.all([
     db.execute(personaSQL),
     db.execute(intentSQL),
     db.execute(sql`select count(*) filter(where preview_image_url='' and reference_image_url='')::int missing,
@@ -50,8 +52,10 @@ export async function insights() {
     db.execute(sql`select model,count(*)::int attempts,count(*) filter(where status='failed')::int failed from ai_task
  where scene='v3-studio' and created_at>now()-interval '24 hours' and user_id not in (${excluded})
  group by model having count(*) filter(where status='failed')>0 order by failed desc limit 5`),
+    db.execute(briefQuery({start: now - 30 * 86400000, end: now})),
   ]);
   return {
+    studioBriefs30d: Array.from(briefs),
     segments30d: Array.from(segments),
     intents30d: Array.from(intents),
     covers,

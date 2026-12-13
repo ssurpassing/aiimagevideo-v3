@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getUserCreditSummary } from '@/lib/billing/credits';
 import { getAppBaseUrl } from '@/lib/db';
 import { getServerLocale } from '@/lib/i18n/server';
-import { USE_CASE_CATALOG, resolveUseCaseModels } from '@/lib/seo/catalog';
+import { localizedGuide, USE_CASE_CATALOG, resolveUseCaseModels } from '@/lib/seo/catalog';
 import { MODEL_COUNTS } from '@/lib/ai/model-catalog';
 
 export const dynamic = 'force-dynamic';
@@ -67,7 +67,8 @@ export default async function UseCasesIndexPage() {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {USE_CASE_CATALOG.map((uc) => {
+          {USE_CASE_CATALOG.map((guide) => {
+            const uc = localizedGuide(guide, locale);
             const models = resolveUseCaseModels(uc);
             return (
               <Link

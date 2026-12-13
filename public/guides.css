@@ -42,3 +42,8 @@ footer{justify-content:space-between;border-top:1px solid #dedacf;padding:32px 0
 .copy .tiles>a:has(h3){padding:20px}
 .copy .tiles>a.start{align-self:start;justify-self:start}
 .copy p a{color:#604e00}
+
+.hero.commercial{display:flow-root;padding-top:clamp(24px,5vw,60px)}
+.commercial>img{float:right;width:40%;aspect-ratio:1;object-fit:cover;border-radius:20px;margin:0 0 16px 32px}
+.commercial p{max-width:55ch}
+@media(max-width:680px){.commercial>img{float:none;width:100%;aspect-ratio:2/1;margin:0 0 18px}}

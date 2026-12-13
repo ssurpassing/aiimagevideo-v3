@@ -1463,6 +1463,17 @@ export function getExtraMessages(locale: Locale): ExtraUiDictionary {
 
 // Keep all six variants together for short shared labels.
 const studioLabels = {
+  prefill: ["编辑创作需求", "Edit brief in Studio", "スタジオで編集", "스튜디오에서 편집", "Editar en el estudio", "Modifier dans le studio"],
+  examplesSeo: ["构图参考", "Composition example", "構図の参考", "구도 예시", "Ejemplo de composición", "Exemple de composition"],
+  commercial0: ["从我的图片缓慢推进，保留主体轮廓和文字，让光线轻轻掠过表面。", "Slowly push in on my uploaded image. Keep the subject and lettering steady as a soft highlight moves across it.", "画像にゆっくり寄り、被写体と文字を保ちながら光を流してください。", "사진 속 피사체와 글자를 유지하며 천천히 다가가고 빛을 비춰 주세요.", "Acércate despacio a mi imagen. Mantén el sujeto y el texto estables mientras pasa una luz suave.", "Avance lentement vers le sujet de ma photo. Préserve les lettres et fais glisser un reflet doux."],
+  commercial1: ["用我的参考图设计竖版促销海报，保留包装，先问我活动标题和品牌色。", "Design a vertical sale poster from my reference photo. Keep the packaging intact. Ask me for the headline and brand colors first.", "参考画像で縦の販促ポスターを作成。パッケージを保ち、見出しとブランドカラーを先に確認してください。", "참고 사진으로 세로 판촉 포스터를 기획해 주세요. 포장은 유지하고 제목과 브랜드 색상을 먼저 물어보세요.", "Diseña un cartel vertical con mi foto. Conserva el envase y pregunta primero por el titular y los colores.", "Crée une affiche verticale à partir de ma photo. Conserve l’emballage et demande le titre et les couleurs."],
+  commercial2: ["用我的商品照片策划白底主图和生活场景图，保持商品尺寸比例与包装一致。", "Plan a white background packshot and a lifestyle photo from my product image. Keep proportions and packaging consistent.", "商品画像から白背景と使用シーンの2案を企画。比率と包装を保ってください。", "제품 비율과 포장을 유지한 흰 배경 컷과 생활 장면을 기획해 주세요.", "Prepara una foto sobre blanco y otra de uso sin cambiar el envase ni las proporciones.", "Prépare une photo sur fond blanc et une mise en scène en conservant les proportions et l’emballage."],
+  commercial3: ["策划一支商品展示片，从细节特写到完整产品，保持外形与商标一致。", "Plan a product reveal that starts on a close-up and ends with a full packshot. Preserve the product shape and logo.", "細部から全体へ移る商品動画を企画。形とロゴを保ってください。", "제품 모양과 로고를 유지하며 디테일에서 전체로 이어지는 영상을 기획해 주세요.", "Planifica un vídeo de detalle a plano general respetando la forma y el logo.", "Prépare une vidéo qui passe du détail au produit entier sans changer la forme ni le logo."],
+  commercial4: ["用商品原图作为首帧，镜头向右小幅环绕，商品固定，背景不变。", "Use my product photo as the first frame. Move the camera slightly to the right around the stationary product. Keep the background unchanged.", "商品写真を最初のフレームにして、背景と商品を固定しカメラを少し右に回してください。", "제품 사진을 첫 프레임으로 사용해 배경과 제품을 고정하고 카메라만 오른쪽으로 돌려 주세요.", "Usa mi foto como primer fotograma. Mueve la cámara un poco a la derecha sin modificar el producto ni el fondo.", "Utilise ma photo comme première image. Déplace la caméra vers la droite en gardant le produit et le fond fixes."],
+  commercial5: ["为我的 Amazon 商品策划三张图，白底主图、卖点副图、使用场景。先向我确认实拍图和真实规格，不要编造数据。", "Plan three Amazon listing images for my product. Make a white background main image, a feature infographic and a lifestyle scene. Ask for my photos and verified specifications first. Never invent claims.", "Amazon向けに白背景、特徴説明、使用例の3枚を企画。先に実物写真と仕様を確認し、数値は推測しないでください。", "아마존용 흰 배경, 특징 설명, 사용 장면을 기획해 주세요. 실제 사진과 사양을 먼저 요청하고 수치를 지어내지 마세요.", "Planifica tres imágenes para Amazon, fondo blanco, infografía y escena de uso. Pide fotos y datos verificados antes de empezar.", "Prépare trois images Amazon sur fond blanc, avec les caractéristiques et en situation. Demande mes photos et les données vérifiées avant de commencer."],
+  commercial6: ["为我的 Shopify 店铺策划三张同风格商品图，方形目录图、细节特写和使用场景。先确认品牌色和参考照片。", "Plan three consistent Shopify photos for my store. Create a square catalog shot, a material close-up and a lifestyle scene. Ask for my brand colors and reference photo first.", "Shopify向けに正方形の商品写真、素材の接写、使用例を企画。ブランド色と写真を先に確認してください。", "쇼피파이용 정사각형 상품 사진, 소재 확대 및 사용 장면을 기획해 주세요. 브랜드 색상과 사진을 먼저 요청하세요.", "Planifica para Shopify una foto cuadrada, un detalle del material y una escena de uso. Pide primero los colores y la foto.", "Prépare pour Shopify une photo carrée, un gros plan et une scène de vie. Demande la palette et la photo de référence."],
+  commercial7: ["策划一支 9:16 商品广告，分成开场特写、真实使用和品牌收尾三个镜头。先确认卖点，不虚构功效。", "Plan a 9:16 product video ad in three shots. Start with a detail, show the product in use and finish on the brand. Confirm the selling point before writing any claims.", "縦型9:16の広告を接写、使用例、ブランドの3カットで企画。訴求点を先に確認してください。", "9:16 광고를 디테일, 사용 장면, 브랜드 마무리로 기획해 주세요. 장점을 먼저 확인하세요.", "Planifica un anuncio 9:16 con detalle, uso y cierre de marca. Confirma el beneficio antes de hacer afirmaciones.", "Prépare une publicité 9:16 en trois plans, détail, usage et marque. Vérifie le bénéfice avant toute promesse."],
+
   billingError: ['暂时无法加载账单，请刷新重试。', 'Could not load billing. Refresh to try again.', '請求情報を読み込めません。再読み込みしてください。', '결제 정보를 불러오지 못했습니다. 새로고침하세요.', 'No se pudo cargar la facturación. Actualiza la página.', 'Facturation indisponible. Actualisez la page.'],
   checkout: ['无法打开支付页面，请稍后再试。', 'Could not open checkout. Please try again later.', '決済を開始できません。後でもう一度お試しください。', '결제를 시작할 수 없습니다. 잠시 후 다시 시도하세요.', 'No se pudo iniciar el pago. Inténtalo más tarde.', 'Paiement indisponible. Réessayez plus tard.'],
   stitchError: ['拼接失败，请检查片段是否仍可播放。', 'Stitching failed. Check that each clip still plays.', '結合できません。各動画を再生できるかご確認ください。', '연결 실패. 각 영상을 재생할 수 있는지 확인하세요.', 'No se pudo unir. Comprueba que cada vídeo se reproduce.', 'Échec du montage. Vérifiez que chaque vidéo est lisible.'],
@@ -1662,6 +1673,10 @@ const opsLabels: Record<string,string[]> = {
   failed: ["失败","Failed"],
   done: ["成功","Succeeded"],
   seconds: ["平均秒数","Avg seconds"],
+  briefPerformance: ["商业场景进入 Studio 后的表现", "Commercial Studio entry performance"],
+  briefMethod: ["全渠道，按所选期间每个浏览器会话首次打开的场景统计访问、上传和提交。生成与首次付款按账号去重，计入期间内首次进入后发生的结果，不代表搜索词归因。","All channels. Visits, uploads and submissions use the first brief per browser session in the period. Creators and first V3 buyers count accounts after their earliest entry in the period. These are not keyword conversions."],
+  uploads: ["上传会话","Upload sessions"],
+  newbuyers: ["V3 首付人数","First V3 buyers"],
   payers: ["付费人数","Paying users"],
   online: ["近 5 分钟","Active · 5 min"],
   alerts: ["当前告警","Open alerts"],
@@ -1903,4 +1918,30 @@ export function opsText(locale: Locale, key: string) {
   const labels = opsLabels[key];
   const idx = {zh:0,en:1,ja:2,ko:3,es:4,fr:5}[locale];
   return labels[idx] ?? (locale === 'zh' ? labels[0] : labels[1] ?? labels[0]);
+}
+
+// Storefront guides use the same copy for metadata, visible instructions and FAQ schema.
+const storeCopy = {
+  amazon: [
+    ['Amazon 商品图片生成器','用一张照片规划白底主图、卖点副图和使用场景图。','上传清晰的商品实拍图。主图仅展示实际出售的商品。','在副图中标出一项已核实的功能，不在主图上叠字。','对照原图复核配件、尺寸与标签，再查看当前类目要求。','能直接发布到 Amazon 吗？','请先检查图片和类目要求。工作室不会自动上传或保证审核通过。'],
+    ['Amazon Listing Image Generator','Turn one product photo into a plan for a white background main image, a feature infographic and a lifestyle scene.','Upload a clear photo. Keep the main image focused on the product and items actually included.','For the secondary image, supply one verified specification. For example, show the capacity of a travel mug with a single callout.','Stage the same mug on a desk. Compare its lid, finish and proportions against the original before exporting.','Can I publish the results directly to Amazon?','Review each image against your actual product and current category requirements first. Studio does not submit listings or guarantee acceptance.'],
+    ['Amazon 商品画像ジェネレーター','写真1枚から白背景、特徴説明、使用例を企画します。','実際に販売する商品の写真を追加します。','副画像には確認済みの仕様だけを記入します。','付属品とラベルを原本と比較します。','Amazon に直接公開できますか？','自動投稿は行いません。カテゴリの要件を確認してください。'],
+    ['아마존 상품 이미지 생성기','한 장의 사진으로 흰 배경, 특징 설명, 사용 장면을 기획합니다.','실제로 판매하는 제품의 사진을 올리세요.','보조 이미지에는 확인한 사양만 적으세요.','구성품과 라벨을 원본과 비교하세요.','아마존에 바로 게시되나요?','자동 게시되지 않습니다. 카테고리 요건을 확인하세요.'],
+    ['Generador de imágenes para Amazon','Planifica una foto sobre blanco, una infografía y una escena de uso.','Sube una foto del producto con sus accesorios reales.','Añade un dato verificado a la imagen secundaria.','Compara las etiquetas y proporciones con el original.','¿Se publica en Amazon?','No se publica automáticamente. Revisa los requisitos de tu categoría.'],
+    ['Générateur d’images pour Amazon','Préparez une photo sur fond blanc, une infographie et une scène de vie.','Importez une photo des articles inclus.','Ajoutez une caractéristique vérifiée sur la seconde image.','Comparez les étiquettes et les accessoires avec la photo originale.','La publication est-elle automatique ?','Non. Vérifiez les critères de votre catégorie avant de publier.'],
+  ],
+  shopify: [
+    ['Shopify 商品摄影工作室','为店铺系列页、商品详情和生活场景制作风格一致的图片。','上传商品照片并指定品牌色和光线方向。','先做方形系列封面，再用相同光线展示材质细节。','在手机上预览裁切，检查包装文字和不同款式的颜色。','需要连接店铺吗？','无需授权。导出选中的图片，在 Shopify 里自行上传。'],
+    ['AI Product Photography for Shopify','Build a consistent collection grid, detail shot and lifestyle image from your own product photo.','Upload one reference and name the background color and light direction. For a ceramic set, try warm linen and soft light from the left.','Start with a square collection tile. Keep the light and camera height fixed for the next variant, then crop in on the glaze.','Check mobile crops, label spelling and variant colors before adding the images to your product gallery.','Do I need to connect my Shopify store?','No store access is needed. Download the selected images and add them to your store yourself.'],
+    ['Shopify の商品撮影','一覧、素材の接写、使用例を同じ雰囲気で作ります。','商品写真、色、光の向きを指定します。','正方形の写真と同じ光で素材を撮ります。','スマホで切り抜きと色を確認します。','ストア連携は必要ですか？','不要です。保存してからストアに追加します。'],
+    ['Shopify 상품 사진 제작','목록과 상세 사진의 스타일을 통일하세요.','상품 사진과 색상, 빛의 방향을 정하세요.','같은 조명으로 정사각형 사진과 소재 사진을 만드세요.','모바일에서 잘림과 색상을 확인하세요.','스토어 연결이 필요한가요?','아니요. 다운로드 후 직접 업로드하세요.'],
+    ['Fotografía de productos para Shopify','Unifica la colección, los detalles y las escenas de uso.','Sube una foto y elige el color y la luz.','Crea una portada cuadrada y un detalle con la misma luz.','Revisa el recorte móvil y los colores.','¿Debo conectar mi tienda?','No. Descarga las fotos y súbelas a tu tienda.'],
+    ['Photographie produit pour Shopify','Harmonisez vos collections, détails et mises en scène.','Importez une photo et indiquez la couleur et la lumière.','Créez une vignette carrée et un détail sous le même éclairage.','Vérifiez le cadrage mobile et les couleurs.','Faut-il connecter ma boutique ?','Non. Téléchargez les images et ajoutez-les vous-même.'],
+  ],
+} as const;
+
+export function storeText(locale: Locale, store: keyof typeof storeCopy) {
+  const [title, description, first, second, third, question, answer] =
+    storeCopy[store][{ zh: 0, en: 1, ja: 2, ko: 3, es: 4, fr: 5 }[locale]];
+  return { title, description, steps: [first,second,third], question, answer };
 }

@@ -89,7 +89,7 @@ export async function POST(req: Request) {
     personas:
       'Synthesize user personas from active subscribers, verticals, and recent user intents. Compare observed repeat creation, payments and workflow friction for each group.',
     growth:
-      'Produce a concise Growth & Multi-Modal pSEO Executive Brief analyzing our Image + Video playbook mix, subscriber MRR, and top 5 highest-ROI actions for the next 14 days.',
+      'Review subscription and playbook growth plus studioBriefs30d by entry path. visit, uploads and intent count sessions opening a named Studio brief, uploading and submitting. renders and newbuyers count accounts with subsequent completed generation and first V3 payment in the window. All channels, no keyword attribution. Suggest one target customer, keyword hypothesis, existing page and measurable 14-day experiment. Never invent search volume, traffic source or profitability. If empty, recommend a baseline check. Do not publish.',
     conversations:
       'Analyze recent user creative boards and session intents. Highlight top user goals, friction points, and new Agent tools or playbooks to build next.',
     custom: body.question?.trim() || 'Provide a concise executive operations review.',

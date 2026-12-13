@@ -1,3 +1,6 @@
+import { getServerLocale } from '@/lib/i18n/server';
+import { studioText } from '@/lib/i18n/ui-extra';
+import { isWorkflow, workflows } from '@/lib/seo/workflows';
 import type { Metadata } from 'next';
 import { TopNav, type NavUserSummary } from '@/components/TopNav';
 import {
@@ -26,6 +29,7 @@ export default async function StudioPage({
 }: {
   searchParams: Promise<{
     playbook?: string;
+    brief?: string;
     mission?: string;
     vars?: string;
     session?: string;
@@ -37,6 +41,10 @@ export default async function StudioPage({
   }>;
 }) {
   const sp = await searchParams;
+  const preset = isWorkflow(sp.brief) && !sp.mission && !sp.playbook && !sp.session
+    ? workflows[sp.brief] : undefined;
+  const draft = preset ? studioText(sp.brief === 'es/grok-ai-generator' ? 'es' : await getServerLocale(), preset.prompt) : '';
+  const signInHref = preset ? '/sign-in?next=' + encodeURIComponent('/studio?brief=' + sp.brief) : undefined;
   let initialRemixVars: Record<string, string> | null = null;
   if (sp.vars) {
     try {
@@ -102,7 +110,7 @@ export default async function StudioPage({
 
   return (
     <div className="min-h-screen bg-[#F7F6F1]">
-      <TopNav user={navUser} />
+      <TopNav signInHref={signInHref} user={navUser} />
       <VisualAgentBoard
         user={navUser}
         initialPlaybooks={playbooks.map(toCard)}
@@ -115,7 +123,9 @@ export default async function StudioPage({
           sp.ref && sp.ref.startsWith('http') ? sp.ref : undefined
         }
         initialMode={sp.mode === 'video' || sp.mode === 'image' ? sp.mode : undefined}
-        initialModelId={sp.model || undefined}
+        signInHref={signInHref}
+        initialDraft={draft}
+        initialModelId={preset?.model || sp.model || undefined}
         initialWorkflowMode={sp.workflow === 'direct' ? 'direct' : undefined}
         startFresh={sp.new === '1'}
       />

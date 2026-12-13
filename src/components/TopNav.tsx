@@ -33,7 +33,7 @@ export type NavUserSummary = {
   planName?: string | null;
 };
 
-export function TopNav({ user }: { user?: NavUserSummary | null }) {
+export function TopNav({ user, signInHref = '/sign-in' }: { user?: NavUserSummary | null; signInHref?: string }) {
   const pathname = usePathname() || '/';
   const { locale, t, setLocale } = useLocale();
   const languages = pathname === '/admin' || pathname.startsWith('/admin/')
@@ -320,7 +320,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
           ) : (
             <div className="flex items-center gap-1.5">
               <Link
-                href="/sign-in"
+                href={signInHref}
                 className="inline-flex h-9 shrink-0 whitespace-nowrap items-center rounded-xl bg-[#141413] px-3 text-xs font-semibold text-white hover:bg-[#2A2A26] sm:h-8 sm:border sm:border-[#E7E4DC] sm:bg-white sm:text-[#141413] sm:hover:border-[#141413] sm:hover:bg-white"
               >
                 {t.nav.signIn}

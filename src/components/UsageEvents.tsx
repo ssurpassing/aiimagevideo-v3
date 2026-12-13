@@ -1,5 +1,6 @@
 'use client';
 
+import { isWorkflow } from '@/lib/seo/workflows';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -36,6 +37,10 @@ export function UsageEvents() {
   useEffect(() => {
     if (!path || path.startsWith('/admin')) return;
     track('view', path);
+    const brief = params.get('brief');
+    if (path === '/studio' && isWorkflow(brief) && !params.get('mission') && !params.get('playbook') && !params.get('session')) {
+      track('briefOpen', brief);
+    }
     if (path === '/studio' && params.get('playbook')) track('remix', params.get('playbook')!);
     const timer = setInterval(() => {
       if (!document.hidden && document.hasFocus()) track('active', path);

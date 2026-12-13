@@ -1,7 +1,7 @@
 'use client';
 
 import { PlaybookImage } from '@/components/PlaybookImage';
-import { studioText } from '@/lib/i18n/ui-extra';
+import { storeText, studioText } from '@/lib/i18n/ui-extra';
 
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
@@ -505,6 +505,16 @@ export function LandingPage({
             <div>
               <div className="font-bold text-[#141413]">{footerTx.useCases}</div>
               <ul className="mt-2.5 space-y-2 font-medium">
+                <li>
+                  <Link href="/use-cases/amazon-listing-image-generator" className="hover:text-[#141413]">
+                    {storeText(locale, 'amazon').title}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/use-cases/shopify-product-photography" className="hover:text-[#141413]">
+                    {storeText(locale, 'shopify').title}
+                  </Link>
+                </li>
                 <li>
                   <Link href="/use-cases/ecommerce-product-photography" className="hover:text-[#141413]">
                     {studioText(locale, 'photo')}

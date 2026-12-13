@@ -775,6 +775,10 @@ function Desk({ params }: { params: string }) {
       case 'seo':
         return (
           <>
+            <Panel title={t('briefPerformance')}>
+              <p className="mb-3 text-xs">{t('briefMethod')}</p>
+              {rows(['subject', 'visit', 'uploads', 'intent', 'renders', 'newbuyers'], s.briefs || [])}
+            </Panel>
             <Panel title={t('playbooks')}>
               {rows(['subject', 'total', 'users', 'remixes', 'renders', 'payers'], s.content || [])}
             </Panel>

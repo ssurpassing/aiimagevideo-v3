@@ -166,7 +166,8 @@ def render(path, source, available):
 
 
 def convert(path, file, available):
-    result = render(path, file.read_text(encoding="utf8"), available)
+    from commercial import enhance
+    result = enhance(path, render(path, file.read_text(encoding="utf8"), available))
     dest = out / (path[1:] + ".html")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text("\n".join(line.rstrip() for line in result.splitlines()) + "\n", encoding="utf8")

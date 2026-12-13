@@ -1,3 +1,6 @@
+import { isWorkflow } from '@/lib/seo/workflows';
+import { studioText } from '@/lib/i18n/ui-extra';
+import { localizedGuide } from '@/lib/seo/catalog';
 import { PlaybookImage } from '@/components/PlaybookImage';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -47,14 +50,19 @@ export default async function UseCaseDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const uc = getUseCaseBySlug(slug);
-  if (!uc) notFound();
+  const guide = getUseCaseBySlug(slug);
+  if (!guide) notFound();
 
   const [locale, sessionUser, playbooks] = await Promise.all([
     getServerLocale(),
     getCurrentUser(),
-    listPublishedPlaybooks({ vertical: uc.verticals[0], limit: 4 }).catch(() => []),
+    listPublishedPlaybooks({ vertical: guide.verticals[0], limit: 4 }).catch(() => []),
   ]);
+  const uc = localizedGuide(guide, locale);
+  const key = 'use-cases/' + slug;
+  const preset = isWorkflow(key);
+  const sample = slug === 'amazon-listing-image-generator' ? 'bento-matcha'
+    : slug === 'shopify-product-photography' ? 'obsidian-speaker' : null;
   const isZh = locale === 'zh';
   const base = getAppBaseUrl();
   const models = resolveUseCaseModels(uc);
@@ -104,7 +112,7 @@ export default async function UseCaseDetailPage({
     })),
   };
 
-  const otherCases = USE_CASE_CATALOG.filter((x) => x.slug !== uc.slug).slice(0, 4);
+  const otherCases = USE_CASE_CATALOG.filter((x) => x.slug !== uc.slug).slice(0, 4).map((x) => localizedGuide(x, locale));
 
   return (
     <div className="min-h-screen bg-[#F9F8F4]">
@@ -125,7 +133,13 @@ export default async function UseCaseDetailPage({
           {isZh ? '返回全部应用场景' : 'Back to Use Cases'}
         </Link>
 
-        <section className="rounded-3xl border border-[#E7E4DC] bg-white p-7 sm:p-10">
+        <section className="flow-root rounded-3xl border border-[#E7E4DC] bg-white p-5 sm:p-10">
+          {sample && (
+            <figure className="mb-5 sm:float-right sm:ml-7 sm:w-2/5">
+              <img className="aspect-[5/3] w-full rounded-xl object-cover" src={`/playbooks/showcase-${sample}.jpg`} alt={uc.headlineEn} />
+              <figcaption className="mt-1 text-xs text-neutral-500">{studioText(locale, 'examplesSeo')}</figcaption>
+            </figure>
+          )}
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-1 font-mono text-[11px] font-bold text-[#9A6700]">
             <Sparkles className="h-3.5 w-3.5" />
             {isZh ? '垂类高转化创作方案' : 'Commercial Workflow Blueprint'}
@@ -139,13 +153,13 @@ export default async function UseCaseDetailPage({
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              href={`/studio?model=${encodeURIComponent(primaryModel.id)}&mission=${encodeURIComponent(
+              href={preset ? '/studio?brief=' + key : `/studio?model=${encodeURIComponent(primaryModel.id)}&mission=${encodeURIComponent(
                 isZh ? uc.starterPromptZh : uc.starterPromptEn
               )}`}
               className="inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-xs font-bold text-[#FACC15] hover:bg-[#2A2A26]"
             >
               <Wand2 className="h-4 w-4" />
-              {isZh ? '在 Agent 画板一键启动此工作流' : 'Launch This Workflow in Studio'}
+              {preset ? studioText(locale, 'prefill') : isZh ? '在 Agent 画板一键启动此工作流' : 'Launch This Workflow in Studio'}
             </Link>
             <Link
               href={`/studio?model=${encodeURIComponent(primaryModel.id)}&workflow=direct`}

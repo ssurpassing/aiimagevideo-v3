@@ -1,3 +1,4 @@
+import { briefQuery } from './briefs';
 import { insights } from './insights';
 import { loginHistory, receipts } from './directory';
 import { sql } from 'drizzle-orm';
@@ -140,5 +141,6 @@ export async function readOps(p: URLSearchParams) {
   const recent =
     await db.execute(sql`select created_at at time zone 'UTC' at,model,status,cost_credits credits,id from ai_task where scene in ('v3-studio','v3-stitch')
    and created_at at time zone 'UTC'>=${begin}::timestamptz and created_at at time zone 'UTC'<${end}::timestamptz and (${internal} or user_id not in (${excluded})) order by created_at desc limit 8`);
+  if (mode === 'seo') summary.briefs = await db.execute(briefQuery(range, internal));
   return { ...common, range, summary, catalog, recent };
 }

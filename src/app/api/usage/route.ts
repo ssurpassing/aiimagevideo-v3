@@ -1,3 +1,4 @@
+import { isWorkflow } from '@/lib/seo/workflows';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -5,7 +6,7 @@ import { record } from '@/lib/ops/events';
 
 const body = z.object({
   visitor: z.string().uuid(),
-  kind: z.enum(['view', 'active', 'download', 'remix', 'direct', 'plan', 'notFound']),
+  kind: z.enum(['view', 'active', 'download', 'remix', 'briefOpen', 'referenceUpload', 'direct', 'plan', 'notFound']),
   subject: z
     .string()
     .max(140)
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
   const result = body.safeParse(await req.json().catch(() => null));
   if (!result.success) return new Response(null, { status: 400 });
   const { visitor, kind, subject, ref, mobile } = result.data;
+  if (kind === 'briefOpen' && !isWorkflow(subject)) return new Response(null, { status: 400 });
   if (!checkRateLimit('visit:' + visitor, { maxRequests: 45, windowMs: 60000 }).allowed)
     return new Response(null, { status: 429 });
   const user = await getCurrentUser();

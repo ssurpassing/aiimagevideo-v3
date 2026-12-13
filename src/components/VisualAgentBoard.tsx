@@ -335,6 +335,8 @@ export function VisualAgentBoard({
   user,
   totalPlaybooksCount,
   activePlaybook,
+  signInHref,
+  initialDraft,
   initialMission,
   initialRemixVars,
   initialSessionId,
@@ -348,6 +350,8 @@ export function VisualAgentBoard({
   initialPlaybooks: PlaybookCardData[];
   totalPlaybooksCount: number;
   activePlaybook?: PlaybookCardData | null;
+  signInHref?: string;
+  initialDraft?: string;
   initialMission?: string;
   initialRemixVars?: Record<string, string> | null;
   initialSessionId?: string;
@@ -414,7 +418,7 @@ export function VisualAgentBoard({
   const [workflowMode, setWorkflowMode] = useState<WorkflowMode>(
     initialWorkflowMode || 'plan'
   );
-  const [commandInput, setCommandInput] = useState('');
+  const [commandInput, setCommandInput] = useState(initialDraft || '');
   const [preferredModel, setPreferredModel] = useState<string>(initialPreset.preferredModel);
   const [preferredRatio, setPreferredRatio] = useState<string>(initialPreset.preferredRatio);
   const [agentMode, setAgentMode] = useState<AgentMode>(initialPreset.agentMode);
@@ -638,6 +642,13 @@ export function VisualAgentBoard({
     const savedPrefs = readUserModelPrefs();
     setUserDefaultModels(savedPrefs);
     let restoredModelFromDraft = false;
+    if (signInHref && user.authenticated) {
+      try {
+        const pending = sessionStorage.getItem(signInHref);
+        sessionStorage.removeItem(signInHref);
+        if (pending) setCommandInput(pending);
+      } catch { /* Keep the template if storage is unavailable. */ }
+    }
 
     if (startFresh) {
       writeActiveTabSessionId(null);
@@ -1033,6 +1044,11 @@ export function VisualAgentBoard({
     }
 
     if (!user.authenticated) {
+      if (signInHref && !hasBoardActivity) {
+        try { sessionStorage.setItem(signInHref, text); } catch { /* Template still available. */ }
+        window.location.href = signInHref;
+        return;
+      }
       const qs = new URLSearchParams();
       qs.set('mission', text);
       if (pinnedPlaybook?.slug) qs.set('playbook', pinnedPlaybook.slug);
@@ -1250,6 +1266,7 @@ export function VisualAgentBoard({
         if (data.url) uploadedUrls.push(data.url);
       }
       if (uploadedUrls.length > 0) {
+        track('referenceUpload');
         const defaultRole: ReferenceRole =
           agentMode === 'video' && attachedRefs.length === 0 ? 'first_frame' : 'subject';
         setAttachedRefs((prev) => {
@@ -1635,7 +1652,7 @@ export function VisualAgentBoard({
     if (!draftHydrated || pendingMessagesRef.current) return;
     if (!hasBoardActivity) {
       // Never pollute the plain empty-composer draft with URL-injected playbook presets or guest deep-link missions
-      if (pinnedPlaybook || (!user.authenticated && initialMission)) {
+      if (pinnedPlaybook || (initialDraft && initialDraft === commandInput) || (!user.authenticated && initialMission)) {
         return;
       }
       writeEmptyDraft({
@@ -1835,7 +1852,7 @@ export function VisualAgentBoard({
               <div className="rounded-xl border border-dashed border-[#D6D1C4] bg-[#FAF9F5] p-3.5 text-xs leading-relaxed text-[#666259]">
                 <p>{ui.guestNote}</p>
                 <Link
-                  href="/sign-in?next=/studio"
+                  href={signInHref || '/sign-in?next=/studio'}
                   className="mt-2 inline-block font-bold text-[#141413] underline"
                 >
                   {ui.goSignIn}
@@ -1965,6 +1982,7 @@ export function VisualAgentBoard({
                       globalNotice.toLowerCase().includes('sign in')) && (
                       <Link
                         href={(() => {
+                          if (signInHref) return signInHref;
                           const qs = new URLSearchParams();
                           if (commandInput.trim()) qs.set('mission', commandInput.trim());
                           if (pinnedPlaybook?.slug) qs.set('playbook', pinnedPlaybook.slug);

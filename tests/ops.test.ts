@@ -1,3 +1,4 @@
+import { briefQuery } from '../src/lib/ops/briefs';
 import {personaSQL,intentSQL} from '../src/lib/ops/insights';
 import {coverQuotaSQL,missingPreview} from '../src/lib/kb/auto-covers';
 import { directoryQuery, directoryCsv } from '../src/lib/ops/directory';
@@ -80,6 +81,15 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
  ('b','direct','','{"visitor":"v"}',now()-interval '6 minutes'), ('b','view','/pricing','{"visitor":"v"}',now()-interval '3 minutes');
  `);
   const db = drizzle(pg);
+  await pg.exec(`insert into v3_ops_event(actor,kind,subject,data,at) values
+    (null,'briefOpen','grok-ai-generator','{"visitor":"v"}',now()-interval '8 minutes'),
+    ('b','briefOpen','product-image-to-video','{"visitor":"v"}',now()-interval '7 minutes'),
+    ('b','referenceUpload','','{"visitor":"v"}',now()-interval '6 minutes'),
+    ('a','briefOpen','ai-product-image-generator','{"visitor":"internal"}',now()-interval '6 minutes')`);
+  const briefs = await db.execute(briefQuery(windowFor(new URLSearchParams('period=7'),Date.now()+1000)));
+  assert.deepEqual(briefs.rows,[{subject:'grok-ai-generator',visit:1,uploads:1,intent:1,renders:1,newbuyers:1}]);
+  await pg.exec("delete from v3_ops_event where kind in ('briefOpen','referenceUpload')");
+
   await pg.exec(`insert into v3_creative_message(user_id,role,created_at,parts_json) values
    ('a','user',now(),'[{"type":"text","text":"private video"}]'),
    ('b','user',now(),'[{"type":"text","text":"product private"}]');

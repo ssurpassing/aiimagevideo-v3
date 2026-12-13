@@ -1,3 +1,5 @@
+import { storeText, studioText } from '@/lib/i18n/ui-extra';
+import type { Locale } from '@/lib/i18n/locale';
 import {
   MODEL_CATALOG,
   getAllowedDurationsForModel,
@@ -174,6 +176,29 @@ export type UseCaseSeoDef = {
   faqs: SeoFaqItem[];
 };
 
+export function storefront(store: 'amazon' | 'shopify', locale: Locale = 'en'): UseCaseSeoDef {
+  const en = storeText(locale, store);
+  const zh = storeText('zh', store);
+  const key = store === 'amazon' ? 'commercial5' : 'commercial6';
+  return {
+    slug: store === 'amazon' ? 'amazon-listing-image-generator' : 'shopify-product-photography',
+    verticals: store === 'amazon' ? ['social-media','ecommerce'] : ['3d-product','ecommerce'],
+    mediaType: 'image',
+    titleEn: en.title, titleZh: zh.title, headlineEn: en.title, headlineZh: zh.title,
+    descriptionEn: en.description, descriptionZh: zh.description,
+    recommendedModelIds: ['nano-banana-3','flux-3/klein','seedream/5-5'],
+    starterPromptEn: studioText(locale,key), starterPromptZh: studioText('zh',key),
+    stepsEn: en.steps, stepsZh: zh.steps,
+    faqs: [{qEn: en.question, aEn: en.answer, qZh: zh.question, aZh: zh.answer}],
+  };
+}
+
+export function localizedGuide(uc: UseCaseSeoDef, locale: Locale) {
+  if (uc.slug === 'amazon-listing-image-generator') return storefront('amazon',locale);
+  if (uc.slug === 'shopify-product-photography') return storefront('shopify',locale);
+  return uc;
+}
+
 export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
   {
     slug: 'ecommerce-product-photography',
@@ -217,16 +242,18 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
       },
     ],
   },
+  storefront('amazon'),
+  storefront('shopify'),
   {
     slug: 'ai-commercial-video-ads',
     verticals: ['ecommerce', '3d-product', 'creative-art'],
     mediaType: 'video',
-    titleEn: 'AI Commercial Product Video Ad Generator (Veo 3.1 Lite, Kling 4.0, HappyWan)',
+    titleEn: 'AI Product Video Ad Generator for Ecommerce',
     titleZh: 'AI 商业产品广告短片生成（Veo 3.1 Lite / Kling 4.0 / HappyWan）',
-    headlineEn: 'Direct 4K Product Commercials With Native Audio & Camera Choreography',
+    headlineEn: 'Create a Product Video Ad in Three Shots',
     headlineZh: '导演级 AI 商业广告视频：原生声效、首尾帧锁定与 4K 电影运镜',
     descriptionEn:
-      'Turn a single product hero photo into 8–15s commercial video ads with synchronized foley audio, fluid physics, and cinematic orbits using Veo 3.1 Lite, HappyWan, and Kling 4.0.',
+      'Plan a vertical ad from a product photo. Open with a detail, show the product in use, then end on the brand. Generate clips separately and stitch them in Studio.',
     descriptionZh:
       '仅需一张商品主图即可生成 5–15 秒带原生拟音与电影运镜的商业广告短片，支持 Veo 3.1 Lite、HappyWan、Kling 4.0 与 Gemini Omni 1.2 Flash。',
     recommendedModelIds: [
@@ -242,7 +269,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
     stepsEn: [
       'Upload your hero product photo and assign it as First Frame (and optionally a second photo as Last Frame).',
       'Let AI Creative Director convert your brief into timed camera choreography + foley sound scripts, or run Direct Video Generate.',
-      'Render in the background — even if you close the tab, Kie webhook callbacks save your MP4 for a limited time into My Assets.',
+      'For a speaker ad, show the brass rim, a hand turning the dial and the full speaker. Check all three clips before stitching and downloading the result.',
     ],
     stepsZh: [
       '上传商品主图并设为「视频首帧」（可选配第二张图作为「视频尾帧」）。',
