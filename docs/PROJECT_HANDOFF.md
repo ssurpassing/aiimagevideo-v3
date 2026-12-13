@@ -9,7 +9,35 @@
 
 ## 1. Current Project Progress & Status
 
-### ✅ Completed & Live on `https://v3.aiimagevideo.io`
+### 2026-12-13 生产交接（截至 `a31137a`）
+
+这里记录本次发布批次。数量为当日快照，后续以模型目录、线上 Sitemap 和后台数据为准。以下提交可用 `git show <提交号>` 追溯。
+
+| 模块 | 交付范围与验证边界 | 相关提交 |
+| --- | --- | --- |
+| 计费与留存 | 老订阅续费沿用原价和额度。普通、购买过积分包的非会员、有效会员的视频分别保留 3、7、30 天。积分包的积分永久有效。旧站付费权益须按实际付款核对，赠送积分不迁移。 | `9925909`、`6898c3f` |
+| 旧站与域名 | 新站接管首页。旧站保留静态引流页，创作按钮跳转 Studio，静态页面不依赖旧数据库。保留原网址和新站路由优先级，停用旧服务前单独确认回滚及账单。 | `8170dff`、`2b8cc3c`、`78fef31` |
+| 模型与 Studio | 调整 Kie 请求参数、报价、扣费和 Seedance 路由。沿用原对话框讨论需求或执行创作。新增需求梳理、生成报价、查找本人素材、视频抽帧和拼接工具，见 `src/lib/ai/studio-tools.ts`。 | `5c02ece`、`a5f61f9`、`683e042` |
+| 管理端 | 中英文切换、稳定性监控、用户分页与登录记录、筛选导出、创作对话与实际提示词审计、群体画像、意图统计和 AI 运营报告。修复空报告与输出预算。 | `f9da753`、`4115c76`、`f7e4d0c`、`892758b`、`683e042`、`04e4019` |
+| 模板采集 | GitHub 多源 Markdown 和 JSON。可转存的图片优先存原文件与 WebP 预览，保留署名，支持视频取帧。缺图任务使用 Flux 3 Klein，按北京时间每天最多 100 张。浏览器加载失败显示标题卡。 | `7a53fc0`、`683e042`、`c039336`、`f4ba936` |
+| 搜索与流量报表 | 后台 SEO 面板、只读签名认证和每日数据刷新已部署。两个 Google 资源授权均未完成，详见下文。 | `a31137a` |
+
+#### 线上检查与待办
+
+- 封面回填了 6 张 GitHub 附件和 3 张经核对的 Pixexid 作品。R2 原文件与来源逐字节一致。浏览器滚动实测 73 张图片和 27 张视频封面全部加载。其余来源仍可能使用外链。本轮临时生成的 4 张示意图已由源图替换，花费约 0.032 美元。
+- [Sitemap](https://aiimagevideo.io/sitemap.xml) 当日有 614 个独立网址。旧站 471 个，新站 143 个（5 个主页面、30 个模型、8 个场景、100 个模板）。新版全部返回 HTTP 200，HTML 未见 noindex。Search Console 当时显示已编入索引 328 页，统计范围为对应站点资源。
+- 待修复：首页、定价、模板列表缺 canonical。模板 Sitemap 查询有 2,000 条上限，部分 lastModified 使用请求时间。需核实 Search Console 中 Sitemap 最近一次读取状态。
+- 现有模板支持后台新建、编辑和发布。通用 SEO 文件批量导入、Agent 自主新建和维护落地页、版本回滚、前端 GA4 全链路埋点及转化归因仍属规划。报表 API 接通也不能证明新站访客事件已发送。
+- 发布验证：`a31137a` 类型检查、29 项测试和 GitHub CI 通过，生产首页 HTTP 200。未因此批次验证所有付费模型和真实扣款。
+
+#### Google 只读报表接续步骤
+
+1. 已启用 Google Search Console API 和 Google Analytics Data API。专用项目 `aiimagevideo-seo`，服务账号 `seo-reader@aiimagevideo-seo.iam.gserviceaccount.com`，无项目管理角色。生产配置项为 `OPS_GOOGLE_READER`、`OPS_GOOGLE_KEY_ID`、`OPS_GSC_SITE`、`OPS_GA4_PROPERTY`。Compose 将服务器 `deploy/.env.google` 只读挂载到 `/run/aiiv-google`。私钥仅留服务器。当前公钥证书于 2027-12-13 到期，提前轮换并验证新签名。
+2. 最近复测：Google 令牌签发成功，但 [Search Console 用户管理](https://search.google.com/search-console/users?resource_id=https%3A%2F%2Faiimagevideo.io%2F) 提示找不到邮箱，[GA4](https://analytics.google.com/analytics/web/#/p547711896) 提示邮箱没有对应账号。服务器未读到报表。同步延迟是待验证原因。后台定期刷新数据，无法自动完成 Google 侧用户授权。
+3. 重试前先检查已有权限。使用分别拥有对应资源权限的 Google 账号，为同一服务账号添加上述 URL 前缀资源的“受限”权限和 GA4 媒体资源 `547711896` 的“查看者”权限，勾选无费用、无收入指标，关闭通知。不得扩大到整个 Analytics 账号。网站数据流衡量 ID 为 `G-3CM7E28KCD`。
+4. 验收时检查 `src/lib/ops/search-console.ts` 两个刷新函数的实际结果、`v3_ops_control` 中 `gsc` 与 `ga4` 的日期与行数，以及后台 SEO 面板。两者分别取截至三天前和昨天的 28 天内前 25 个页面，显示点击与展示、活跃用户与浏览量。区分接口失败和成功返回零行。通过后更新本节。
+
+### ✅ Completed & Live on `https://aiimagevideo.io`
 - **Spatial AI Creative Director Studio (`/studio`)**
   - Dual workflow mode: **`⚡ Direct Generate`** (1-click skip-planning render) vs **`✨ AI Creative Plan`** (web research + playbook RAG + 1–4 tailored concept cards).
   - Strict card-count adherence (1–4 cards with adaptive 1/2/3-col grid) and strict real-URL subject fidelity (reads target URL via `analyze_webpage`).
@@ -24,9 +52,9 @@
   - Alpine Docker container ships with **`ffmpeg 9.1` & `ffprobe 9.1`**.
   - **Last-Frame Handoff (`POST /api/videos/extract-frame`)**: Extracts exact final JPG frame from any video, uploads to R2, and pins it as `first_frame` for Scene 2 continuity (triggered automatically on `延续下一个镜头` or 1-click `取尾帧续拍`).
   - **Free Multi-Clip Stitcher (`POST /api/videos/stitch` + `VideoStitchModal.tsx`)**: Combine 2–8 video clips from the current board and `/assets`, reorder, choose `Hard Cut (0ms)` or `Crossfade (0.4s)`, auto-normalize resolution/30fps/48kHz audio (synthesizes silent track if missing), save with tiered retention to R2 & `ai_task` (`costCredits: 0`, `model: 'ffmpeg-stitch'`).
-- **26 Live Flagship Kie.ai Models + Webhook Engine**
-  - 14 Image models (`Nano Banana 3`, `Nano Banana 2.1`, `Nano Banana Pro`, `Seedream 5.5`, `GPT Image 2.6 Flare/Eco`, `Kling Image 4.0`, `Flux 3 Klein`, `Flux Kontext Pro`, `Grok Image 2.0`, `Qwen Image 3.0 Pro`, `Ideogram V3`, `Recraft Remove BG`, `Topaz 4K Upscale`).
-  - 12 Video models (`Veo 3.1 Lite`, `HappyWan`, `Kling 4.0 Reference/Keyframe`, `Kling O3 Omni`, `Gemini Omni 1.2 Flash`, `Wan 3.0 Video`, `MiniMax H3`, `Grok Video 1.5`, `LTX 2.5 Fast`, `Seedance 1.0 Pro Fast`, `PixVerse V6 Max`).
+- **Live Flagship Kie.ai Models + Webhook Engine**
+  - Image models, e.g. (`Nano Banana 3`, `Nano Banana 2.1`, `Nano Banana Pro`, `Seedream 5.5`, `GPT Image 2.6 Flare/Eco`, `Kling Image 4.0`, `Flux 3 Klein`, `Flux Kontext Pro`, `Grok Image 2.0`, `Qwen Image 3.0 Pro`, `Ideogram V3`, `Recraft Remove BG`, `Topaz 4K Upscale`).
+  - Video models, e.g. (`Veo 3.1 Lite`, `HappyWan`, `Kling 4.0 Reference/Keyframe`, `Kling O3 Omni`, `Gemini Omni 1.2 Flash`, `Wan 3.0 Video`, `MiniMax H3`, `Grok Video 1.5`, `LTX 2.5 Fast`, `Seedance 1.0 Pro Fast`, `PixVerse V6 Max`).
   - Single-source-of-truth parameter normalization & pricing (`normalizeMediaParams()` in `src/lib/ai/model-catalog.ts`).
   - HMAC-signed Kie.ai `callBackUrl` (`/api/webhooks/kie`) + atomic status locking + R2 mirroring for images and tiered video retention (128 MiB per generated video) + automatic refund on failure.
 - **Assets Library (`/assets`) & Background Task Center (`TaskCenterBell.tsx`)**
@@ -38,10 +66,10 @@
   - Transparent Popular Model Credit Reference bar on `/pricing`.
   - Atomic FIFO credit consumption (`pg_advisory_xact_lock`, expiring subscription grants consumed before permanent top-up packs).
   - Idempotent Stripe webhook handling (`checkout.session.completed` + `invoice.payment_succeeded` supporting both v2025+ and legacy `invoice.subscription` payloads for grandfathered subscribers).
-- **Programmatic SEO Suite (91 Dynamic Sitemap URLs)**
-  - `/models` & `/models/[slug]` (26 pages with `SoftwareApplication` + `FAQPage` + `BreadcrumbList` JSON-LD).
+- **Programmatic SEO Suite**
+  - `/models` & `/models/[slug]` (model pages with `SoftwareApplication` + `FAQPage` + `BreadcrumbList` JSON-LD).
   - `/use-cases` & `/use-cases/[slug]` (8 commercial workflow pages).
-  - `/playbooks` & `/playbooks/[slug]` (52+ daily-harvested templates with interactive Remix customizer).
+  - `/playbooks` & `/playbooks/[slug]` (daily-harvested templates with interactive Remix customizer).
   - Dynamic `sitemap.ts` & `robots.ts` with automatic `noindex` / `Disallow: /` staging protection on `v3.*` hosts.
 - **6-Language Internationalization (`zh`, `en`, `ja`, `ko`, `es`, `fr`)**
   - Unified dictionaries across `messages.ts`, `ui-extra.ts`, `v3-i18n.ts`, and `sprint2-i18n.ts`.
@@ -52,8 +80,8 @@
   - Self-hosted Docker stack (`aiiv-app`, `aiiv-postgres` PG17, `aiiv-caddy` auto-HTTPS) + daily AES-256 encrypted PostgreSQL backups to Cloudflare R2 (`deploy/backup-db-to-r2.sh`).
   - Audited & fixed: Host-header admin bypass removed, SSRF DNS+redirect+OOM guard (`src/lib/security/ssrf.ts`), upload magic-byte validation, JSON-LD XSS escaping, cross-user session IDOR checks, open-redirect hardening, atomic webhook/refund locking.
 
-### ⏳ Pending / Next Steps (Before & After Production Cutover)
-1. **Final User Acceptance on `v3.aiimagevideo.io`**:
+### ⏳ Post-cutover checks
+1. **Acceptance checks requiring separate test setup or payment approval**:
    - Test a live Stripe test/real checkout for a subscription & a one-time credit pack, confirming `checkout.session.completed` webhook credits arrive cleanly.
    - Test real multi-scene stitching end-to-end in the Studio UI (`取尾帧续拍` → Scene 2 → `✂ 拼接短片`).
 2. **Production cutover completed 2026-12-13**
@@ -81,7 +109,7 @@
 | `src/app/pricing/page.tsx` | Monthly/Yearly toggle subscriptions + One-Time Credit Packs + Model Credit Reference |
 | `src/app/settings/billing/page.tsx` | Self-service profile, active plan, Stripe portal, usage ledger |
 | `src/app/playbooks/**`, `src/app/models/**`, `src/app/use-cases/**` | Programmatic SEO pages + Explore Playbooks + Remix customizer |
-| `src/lib/ai/model-catalog.ts` | Single source of truth for all 26 models, specs, pricing, `normalizeMediaParams()` |
+| `src/lib/ai/model-catalog.ts` | Single source of truth for all live models and MODEL_COUNTS, specs, pricing, `normalizeMediaParams()` |
 | `src/lib/ai/media-engine.ts` | Kie.ai payload builder, HMAC callbacks, atomic finalization/refunds, polling |
 | `src/lib/media/ffmpeg.ts` | Server-side `ffmpeg` last-frame extraction & multi-clip stitching (`cut` / `crossfade`) |
 | `src/lib/billing/stripe-plans.ts` & `stripe.ts` | Subscription/pack specs, Stripe Checkout (`subscription` + `payment`), idempotent webhooks |
@@ -110,18 +138,18 @@ npm run typecheck
 npm run build
 ```
 
-### Deploy Changes to `v3.aiimagevideo.io`
+### Deploy Changes to the shared production app
 1. Run `npm run typecheck` locally and ensure exit code `0`.
 2. Sync modified files to `/opt/aiimagevideo-v3/` (normalize CRLF → LF) OR pull from Git on the server.
 3. Rebuild and restart ONLY the `app` container (leaves `aiiv-postgres` and `aiiv-caddy` running without downtime):
    ```bash
-   cd /opt/aiimagevideo-v3/deploy && docker compose up -d --build app
+   cd /opt/aiimagevideo-v3/deploy && docker compose up -d --build --no-deps app
    ```
 4. Verify health:
    ```bash
    docker ps
    docker logs --tail 50 aiiv-app
-   curl -s -o /dev/null -w "%{http_code}\n" https://v3.aiimagevideo.io/
+   curl -s -o /dev/null -w "%{http_code}\n" https://aiimagevideo.io/
    ```
 
 ### Troubleshooting Quick Reference
@@ -143,7 +171,7 @@ npm run build
 
 - 入口 `/admin`。后台独立使用中文或英文，默认中文。旧概览移到 `/admin/snapshot`。运营窗口按 UTC+8，对照上个等长时段，默认排除管理员和标记的测试账号。队列导出仅当前页。在线按最近 5 分钟有活动的登录用户统计。漏斗按标签页内的访问标识串联，跨设备会漏计，功能使用后的付款为关联指标。
 - `V3_MAINTENANCE=1` 开启 5 分钟采样。数据库首次使用自动创建 v3_ops_event 和 v3_ops_control。普通事件保留 210 天，审计、告警、恢复和日报单独保留。监控含内部流量，资源连续两次超标才告警。Kie 余额约每 10 分钟读取，R2 每小时只读盘点，超过 100 页显示部分数据。视频清理由独立任务执行。GitHub Actions V3 availability 每小时计划四次检查预发布首页和 /api/health。
-- 每日按北京时间汇总昨天数据。默认不会自动调用付费模型。可在应用私有环境变量配置 OPS_DAILY_AI_LOCALE 为 zh 或 en。手动分析也使用模型。OPS_TELEGRAM_TOKEN 与 OPS_TELEGRAM_CHAT_ID 同时配置后才向外发送异常与恢复。Search Console 只读 OAuth 需要 OPS_GSC_SITE、OPS_GSC_CLIENT_ID、OPS_GSC_CLIENT_SECRET 和 OPS_GSC_REFRESH_TOKEN，展示截至三天前的 28 天内前 25 个页面。
+- 每日按北京时间汇总昨天数据。默认不会自动调用付费模型。可在应用私有环境变量配置 OPS_DAILY_AI_LOCALE 为 zh 或 en。手动分析也使用模型。OPS_TELEGRAM_TOKEN 与 OPS_TELEGRAM_CHAT_ID 同时配置后才向外发送异常与恢复。旧版 Search Console OAuth 备用路径需要 OPS_GSC_SITE、OPS_GSC_CLIENT_ID、OPS_GSC_CLIENT_SECRET 和 OPS_GSC_REFRESH_TOKEN，展示截至三天前的 28 天内前 25 个页面。
 - 成本按成功任务积分与模型目录比例、聊天估算、手工月成本和费率计算。月成本按 30 天折算。续费优先使用账单实收，缺失时用订阅价格估计。未扣 Stripe 实际退款、争议和税费。模型同步只查询已有任务，不创建新任务。人工核对告警后再操作。
 
 - 后台「用户创作记录」在 `/admin/creations`。列表含管理员、独立任务和未关联账号的画板，按邮箱、关键词、模型、状态和北京时间筛选。详情以画板 ID 和所属账号关联，显示该画板保存的全部对话及任务。方案提示词来自 AI 返回的概念卡，实际提示词来自任务表。无关联时不推断用户原话。查看详情写入 viewCreation 审计，不记录提示词正文。已过期视频不返回预览地址。
