@@ -1,5 +1,6 @@
 'use client';
 
+import { getHtmlLang } from '@/lib/i18n/locale';
 import React from 'react';
 import { opsText } from '@/lib/i18n/ui-extra';
 import Link from 'next/link';
@@ -72,7 +73,7 @@ export function AdminShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F9F8F4]">
+    <div lang={getHtmlLang(locale)} className="min-h-screen bg-[#F9F8F4]">
       <TopNav user={user} />
 
       <div className="mx-auto flex max-w-[1520px] flex-col lg:flex-row">

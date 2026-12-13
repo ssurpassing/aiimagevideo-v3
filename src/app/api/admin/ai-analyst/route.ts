@@ -1,3 +1,4 @@
+import {adminLocale} from '@/lib/i18n/locale';
 import {record} from '@/lib/ops/events';
 import crypto from 'crypto';
 import { generateText } from 'ai';
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   };
 
   const reportType = body.reportType || 'growth';
-  const locale = body.locale || 'zh';
+  const locale = adminLocale(body.locale);
   await record('audit','analysis',access.user?.id);
   const startedAt = Date.now();
   const db = getDb();
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
   const langInstruction =
     locale === 'zh'
       ? 'Respond in crisp, executive Chinese (简体中文) with Markdown headings and concise bullet points (under 650 Chinese characters).'
-      : `Respond in crisp executive ${locale === 'es' ? 'Spanish' : locale === 'ja' ? 'Japanese' : locale === 'ko' ? 'Korean' : locale === 'fr' ? 'French' : 'English'} with structured Markdown headings and concise bullets (under 400 words).`;
+      : `Respond in crisp executive English with structured Markdown headings and concise bullets (under 400 words).`;
 
   try {
     const { model, modelId, providerType } = await getAdvisorLanguageModel();

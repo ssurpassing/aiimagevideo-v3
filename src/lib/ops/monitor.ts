@@ -118,7 +118,7 @@ export async function monitor() {
     });
     await db.execute(saveSQL('dailyDay', day));
     const locale = process.env.OPS_DAILY_AI_LOCALE;
-    if (locale && ['zh', 'en', 'ja', 'ko', 'fr', 'es'].includes(locale)) {
+    if (locale && ['zh', 'en'].includes(locale)) {
       const { dailyAnalysis } = await import('./daily');
       await dailyAnalysis(locale).catch(() => record('service', 'AI report', null, { ok: false }));
     }

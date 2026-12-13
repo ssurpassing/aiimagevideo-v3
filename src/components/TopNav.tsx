@@ -36,6 +36,9 @@ export type NavUserSummary = {
 export function TopNav({ user }: { user?: NavUserSummary | null }) {
   const pathname = usePathname() || '/';
   const { locale, t, setLocale } = useLocale();
+  const languages = pathname === '/admin' || pathname.startsWith('/admin/')
+    ? SUPPORTED_LOCALES.filter(({ code }) => code === 'zh' || code === 'en')
+    : SUPPORTED_LOCALES;
   const acc = getExtraMessages(locale).account;
   const s2 = getSprint2Messages(locale);
   const [langOpen, setLangOpen] = useState(false);
@@ -162,7 +165,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* 6-Language Dropdown Switcher */}
+          {/* Language dropdown */}
           <div ref={langRef} className="relative">
             <button
               type="button"
@@ -177,7 +180,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
 
             {langOpen && (
               <div className="absolute right-0 mt-1.5 w-40 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white p-1.5 shadow-xl">
-                {SUPPORTED_LOCALES.map((item) => {
+                {languages.map((item) => {
                   const active = item.code === locale;
                   return (
                     <button

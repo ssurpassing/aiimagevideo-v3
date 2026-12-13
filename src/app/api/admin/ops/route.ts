@@ -51,7 +51,7 @@ const input = z.object({
   id: z.string().min(1).max(128).optional(),
   value: z.boolean().optional(),
   note: z.string().max(500).optional(),
-  locale: z.enum(['zh', 'en', 'ja', 'ko', 'fr', 'es']).default('en'),
+  locale: z.enum(['zh', 'en']).default('zh'),
   costs: z
     .object({
       hosting: z.number().min(0).max(1e6),

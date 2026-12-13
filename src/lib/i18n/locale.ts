@@ -1,5 +1,7 @@
 export type Locale = 'en' | 'zh' | 'es' | 'ja' | 'ko' | 'fr';
 
+export const ADMIN_LOCALE_COOKIE = 'aiiv_admin_locale';
+export const adminLocale = (choice?: string) => choice === 'en' ? 'en' : 'zh';
 export const LOCALE_COOKIE = 'aiiv_locale';
 
 export const SUPPORTED_LOCALES: Array<{

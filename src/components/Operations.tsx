@@ -523,9 +523,9 @@ function Desk({ params }: { params: string }) {
               {chart('resources', ['cpu', 'ram', 'disk'], d.samples)}
               <Panel title={t('services')} extra={<Link href="/admin/telemetry">↗</Link>}>
                 {table(
-                  ['service', 'total', 'success', 'P95 (ms)', 'at'],
+                  ['service', 'total', 'serviceRate', 'P95 (ms)', 'at'],
                   d.services.map((x) => [
-                    x.service,
+                    x.service==='Kie balance'?t('serviceBalance'):x.service,
                     x.total,
                     pct(num(x.done), num(x.total)),
                     x.p95,
@@ -909,7 +909,7 @@ function Desk({ params }: { params: string }) {
                 'user',
                 'model',
                 'status',
-                'seconds',
+                'taskTime',
                 'credits',
                 'returned',
                 'reason',

@@ -1,3 +1,5 @@
+import { adminLocale, SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
+import { opsText } from '../src/lib/i18n/ui-extra';
 import { alertSQL, changes } from '../src/lib/ops/monitor';
 import { serviceSQL } from '../src/lib/ops/read';
 import test from 'node:test';
@@ -99,4 +101,13 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
   const result = (await db.execute(metricsQuery(r, false))).rows[0];
   assert.equal((result.models as { returned: number }[])[0].returned, 11);
   assert.equal(Number((await db.execute(alertSQL)).rows[0].refunds), 1);
+});
+
+test('admin language is independent of the six public languages', () => {
+  assert.equal(adminLocale(), 'zh');
+  assert.equal(opsText(adminLocale('en'), 'overview'), 'Overview');
+  for (const { code } of SUPPORTED_LOCALES) {
+    if (code !== 'en') assert.equal(opsText(adminLocale(code), 'overview'), '运营总览');
+    assert.notEqual(opsText(code, 'missing'), 'missing');
+  }
 });
