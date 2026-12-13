@@ -63,10 +63,13 @@ export default async function HomePage({
     techniquesJson: p.techniquesJson,
   });
 
-  const flagshipPlaybooks = allPlaybooks
-    .filter((p) => p.previewImageUrl?.startsWith('/playbooks/'))
-    .slice(0, 6)
-    .map(toCard);
+  // Mix categories before filling the remaining slots. Published covers can also live on R2.
+  const covered = allPlaybooks.filter((p) => p.previewImageUrl || p.referenceImageUrl);
+  const picks = new Map<string, (typeof covered)[number]>();
+  for (const item of covered) {
+    if (!picks.has(item.vertical)) picks.set(item.vertical, item);
+  }
+  const flagshipPlaybooks = [...new Set([...picks.values(), ...covered])].slice(0, 6).map(toCard);
 
   const flagshipSlugs = new Set(flagshipPlaybooks.map((p) => p.slug));
   const recentPlaybooks = allPlaybooks
