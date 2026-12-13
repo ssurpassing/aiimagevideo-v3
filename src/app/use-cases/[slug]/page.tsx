@@ -1,3 +1,4 @@
+import { PlaybookImage } from '@/components/PlaybookImage';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -239,10 +240,9 @@ export default async function UseCaseDetailPage({
                   >
                     {img && (
                       <div className="aspect-[4/3] overflow-hidden bg-[#EFECE4]">
-                        <img
+                        <PlaybookImage
                           src={img}
                           alt={pb.title}
-                          referrerPolicy="no-referrer"
                           loading="lazy"
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />

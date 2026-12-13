@@ -1,3 +1,4 @@
+import { PlaybookImage } from '@/components/PlaybookImage';
 import { opsText } from '@/lib/i18n/ui-extra';
 import { feeds } from '@/lib/kb/sources';
 import type { Metadata } from 'next';
@@ -141,10 +142,9 @@ export default async function PlaybookDetailPage({
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="overflow-hidden rounded-3xl border border-[#E7E4DC] bg-white lg:col-span-5">
             {heroImage ? (
-              <img
+              <PlaybookImage
                 src={heroImage}
                 alt={pb.title}
-                referrerPolicy="no-referrer"
                 className="h-full max-h-[520px] w-full object-cover"
               />
             ) : (

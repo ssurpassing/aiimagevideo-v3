@@ -1,5 +1,5 @@
 import {personaSQL,intentSQL} from '../src/lib/ops/insights';
-import {coverQuotaSQL} from '../src/lib/kb/auto-covers';
+import {coverQuotaSQL,missingPreview} from '../src/lib/kb/auto-covers';
 import { directoryQuery, directoryCsv } from '../src/lib/ops/directory';
 import { creationDetail, creationList, filters, presentCreation } from '../src/lib/ops/creations';
 import { adminLocale, SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
@@ -85,6 +85,12 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
    ('b','user',now(),'[{"type":"text","text":"product private"}]');
    insert into v3_ops_event(kind,at) values ('kb_cover',now()),('kb_cover',now()-interval '2 days')`);
   assert.equal((await db.execute(coverQuotaSQL)).rows[0].used,1);
+  const {sql}=await import('drizzle-orm');
+  const needsCover=await db.execute(sql`select id from (values
+    (1,'','https://media.pixexid.com/a.webp'),(2,'',''),(3,'','https://example.org/img.jpg'),
+    (4,'https://r2.aiimagevideo.io/a.webp','https://media.pixexid.com/a.webp')
+  ) as p(id,preview_image_url,reference_image_url) where ${missingPreview} order by id`);
+  assert.deepEqual(needsCover.rows,[{id:1},{id:2}]);
   assert.deepEqual((await db.execute(intentSQL)).rows,[{category:'intentProduct',users:1,parts:1}]);
   const segment=(await db.execute(personaSQL)).rows[0];
   assert.equal(segment.segment,'segImage');

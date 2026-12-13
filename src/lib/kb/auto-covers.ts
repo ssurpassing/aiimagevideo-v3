@@ -20,7 +20,11 @@ export function coverPrompt(brief: string) {
 // Reserve before the external request. A timeout may still represent a billed job.
 export const coverQuotaSQL = sql`select count(*)::int as used from v3_ops_event where kind='kb_cover'
  and at >= date_trunc('day', now() at time zone 'Asia/Shanghai') at time zone 'Asia/Shanghai'`;
-async function reserve(limit: number) {
+// A remote reference can remain useful for attribution even if it fails in browsers.
+export const missingPreview = sql`p.preview_image_url='' and
+  (p.reference_image_url='' or p.reference_image_url like 'https://media.pixexid.com/%')`;
+
+async function reserve(limit: number, requested: string[]) {
   const db = getDb();
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(310059)`);
@@ -29,7 +33,14 @@ async function reserve(limit: number) {
     if (available <= 0) return [];
     const rows =
       await tx.execute(sql`select id,content_hash as hash,title,left(prompt_template,850) as brief
-    from v3_kb_playbook p where status='published' and preview_image_url='' and reference_image_url=''
+    from v3_kb_playbook p where status='published' and ${
+      requested.length
+        ? sql`p.preview_image_url='' and p.id in (${sql.join(
+            requested.map((id) => sql`${id}`),
+            sql`,`,
+          )})`
+        : missingPreview
+    }
     and not exists(select 1 from v3_ops_event e where e.kind='kb_cover' and e.subject=p.id)
     order by published_at desc,id limit ${available}`);
     for (const r of rows)
@@ -54,7 +65,7 @@ export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<stri
   const pending =
     await db.execute(sql`select p.id,p.content_hash as hash,e.data->>'task' as task from v3_ops_event e
  join v3_kb_playbook p on p.id=e.subject where e.kind='kb_cover' and e.data->>'state'='processing'
- and p.preview_image_url='' and p.reference_image_url='' and p.status='published' and e.at<now()-interval '5 minutes'`);
+ and p.preview_image_url='' and p.status='published' and e.at<now()-interval '5 minutes'`);
   const stats = { submitted: 0, completed: 0, failed: 0, pending: 0 };
   async function processOne(job: Job) {
     let task = job.task;
@@ -95,7 +106,7 @@ export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<stri
         if (!url) continue;
         const cover = await persistCover(url, job.hash, 'ai');
         await db.execute(sql`update v3_kb_playbook set preview_image_url=${cover},updated_at=now()
-        where id=${job.id} and preview_image_url='' and reference_image_url='' and status='published'`);
+        where id=${job.id} and preview_image_url='' and status='published'`);
         await mark(job.id, 'completed', task);
         stats.completed++;
         return;
@@ -114,7 +125,9 @@ export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<stri
   const deadline = Date.now() + 460000;
   const jobs = pending as unknown as Job[];
   while (Date.now() < deadline) {
-    const batch = jobs.length ? jobs.splice(0, 4) : await reserve(Math.min(4, limit - stats.submitted));
+    const batch = jobs.length
+      ? jobs.splice(0, 4)
+      : await reserve(Math.min(4, limit - stats.submitted), Object.keys(briefs));
     if (!batch.length) break;
     stats.submitted += batch.filter((job) => !job.task).length;
     await Promise.all(batch.map(processOne));

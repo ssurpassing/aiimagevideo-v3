@@ -1,5 +1,6 @@
 'use client';
 
+import { PlaybookImage } from '@/components/PlaybookImage';
 import { conversationOnly } from '@/lib/ai/conversation';
 import { opsText } from '@/lib/i18n/ui-extra';
 import { track } from './UsageEvents';
@@ -1780,10 +1781,9 @@ export function VisualAgentBoard({
                     <X className="h-4 w-4" />
                   </button>
                   {(pinnedPlaybook.previewImageUrl || pinnedPlaybook.referenceImageUrl) && (
-                    <img
-                      src={pinnedPlaybook.previewImageUrl || pinnedPlaybook.referenceImageUrl}
+                    <PlaybookImage
+                      src={pinnedPlaybook.previewImageUrl || pinnedPlaybook.referenceImageUrl || ''}
                       alt={pinnedPlaybook.title}
-                      referrerPolicy="no-referrer"
                       className="h-24 w-32 shrink-0 rounded-2xl border border-[#F3E1A0] object-cover"
                     />
                   )}
@@ -3501,10 +3501,9 @@ export function VisualAgentBoard({
                             className="group relative overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white hover:border-[#CA8A04]"
                           >
                             {img ? (
-                              <img
+                              <PlaybookImage
                                 src={img}
                                 alt={pb.title}
-                                referrerPolicy="no-referrer"
                                 loading="lazy"
                                 className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-105"
                               />

@@ -1,3 +1,4 @@
+import { PlaybookImage } from '@/components/PlaybookImage';
 import { opsText } from '@/lib/i18n/ui-extra';
 import { record } from '@/lib/ops/events';
 import type { Metadata } from 'next';
@@ -173,10 +174,9 @@ export default async function PlaybooksPage({
                 <Link href={`/playbooks/${pb.slug}`} className="block">
                   <div className="relative aspect-[4/3] overflow-hidden bg-[#EFECE4]">
                     {img ? (
-                      <img
+                      <PlaybookImage
                         src={img}
                         alt={pb.title}
-                        referrerPolicy="no-referrer"
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"

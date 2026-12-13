@@ -1,5 +1,6 @@
 'use client';
 
+import { PlaybookImage } from '@/components/PlaybookImage';
 import { studioText } from '@/lib/i18n/ui-extra';
 
 import React, { useMemo, useState } from 'react';
@@ -576,7 +577,7 @@ export function LandingPage({
                   <Link href={`/playbooks/${pb.slug}`} className="block">
                     <div className="relative aspect-[4/3] overflow-hidden bg-[#EFECE4]">
                       {img && (
-                        <img
+                        <PlaybookImage
                           src={img}
                           alt={pb.title}
                           loading="lazy"
