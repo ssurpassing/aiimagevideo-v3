@@ -8,13 +8,17 @@ jobs:
   harvest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
+      - name: Use server scheduler when repository secret is absent
+        if: env.CRON_SECRET == ''
+        run: echo "No GitHub harvest secret configured. Leaving daily harvest to the server."
       - name: Harvest V3 playbooks
+        if: env.CRON_SECRET != ''
         env:
           BASE_URL: ${{ vars.V3_APP_URL || 'https://v3.aiimagevideo.io' }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          test -n "$CRON_SECRET"
           curl --fail --silent --show-error --max-time 480 \
             -H "Authorization: Bearer $CRON_SECRET" \
             "${BASE_URL%/}/api/cron/harvest-playbooks" |
