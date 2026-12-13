@@ -415,6 +415,8 @@ export function VisualAgentBoard({
   const [workflowMode, setWorkflowMode] = useState<WorkflowMode>(
     initialWorkflowMode || 'plan'
   );
+  const [originalPrompt, setOriginalPrompt] = useState(false);
+  const [submittingOriginal, setSubmittingOriginal] = useState(false);
   const [commandInput, setCommandInput] = useState(initialDraft || '');
   const [preferredModel, setPreferredModel] = useState<string>(initialPreset.preferredModel);
   const [preferredRatio, setPreferredRatio] = useState<string>(initialPreset.preferredRatio);
@@ -884,6 +886,7 @@ export function VisualAgentBoard({
 
   function refineCard(card: BoardConceptCard) {
     const model = getModelDefinition(cardModels[card.cardId] || card.model || preferredModel);
+    setOriginalPrompt(false);
     setSelectedCard(card);
     setAgentMode(model.mediaType);
     setPreferredModel(model.id);
@@ -1095,7 +1098,7 @@ export function VisualAgentBoard({
 
   const handleRenderCard = async (
     card: BoardConceptCard,
-    override?: { modelId?: string; resolution?: string; durationSec?: number }
+    override?: { modelId?: string; resolution?: string; durationSec?: number; newDirectCard?: boolean }
   ) => {
     const activeModelId =
       override?.modelId || cardModels[card.cardId] || card.model || preferredModel;
@@ -1122,6 +1125,14 @@ export function VisualAgentBoard({
       return;
     }
     setGlobalNotice('');
+    if (override?.newDirectCard) {
+      setLoadedBoard(existing => withDirectCard(existing, card));
+      setCanvasTab('concepts');
+      setMobilePane('canvas');
+      setCommandInput('');
+      writeEmptyDraft(null);
+      track('direct');
+    }
     const originSessionId = sessionId;
     setCardRenders((prev) => ({
       ...prev,
@@ -1197,6 +1208,49 @@ export function VisualAgentBoard({
       }));
       notifyTaskCenter();
     }
+  };
+
+  const submitComposer = async (overrideText?: string) => {
+    if (workflowMode !== 'direct' || !originalPrompt) {
+      return dispatchMission(overrideText, workflowMode);
+    }
+    const prompt = (overrideText ?? commandInput).trim();
+    if (!prompt || uploading || isRunning || submittingOriginal) return;
+    if (!user.authenticated) {
+      // Restore a draft after sign-in. A mission URL would automatically run the text agent.
+      writeEmptyDraft({ text: prompt, workflowMode, agentMode, preferredModel, preferredRatio, attachedRefs });
+      writeActiveTabSessionId(null);
+      window.location.href = '/sign-in?next=/studio';
+      return;
+    }
+    const norm = normalizeMediaParams(preferredModel, {
+      aspectRatio: preferredRatio === 'Auto' ? undefined : preferredRatio,
+      referenceCount: attachedUrls.length, usesFrames,
+    });
+    setSubmittingOriginal(true);
+    try {
+      await handleRenderCard({
+        cardId: 'direct-' + crypto.randomUUID(), tag: studioText(locale, norm.def.mediaType),
+        title: prompt.slice(0, 55), rationale: norm.def.name, prompt,
+        model: norm.def.id, mediaType: norm.def.mediaType, aspectRatio: norm.aspectRatio,
+        resolution: norm.resolution, durationSec: norm.durationSec,
+      }, { newDirectCard: true });
+      void fetchSessions();
+    } finally {
+      setSubmittingOriginal(false);
+    }
+  };
+
+  const composerRouting = {
+    originalPrompt, submittingOriginal, onSubmit: submitComposer,
+    onChangeOriginal(enabled: boolean) {
+      if (enabled) setSelectedCard(null);
+      setOriginalPrompt(enabled);
+    },
+    onChangeWorkflowMode(next: WorkflowMode) {
+      if (next !== 'direct') setOriginalPrompt(false);
+      setWorkflowMode(next);
+    },
   };
 
   const handleSwitchModelAndRetry = (card: BoardConceptCard, nextModelId: string) => {
@@ -1488,6 +1542,7 @@ export function VisualAgentBoard({
       setSessionId(id);
       setLoadedBoard(validBoard);
       setMobilePane(validBoard ? 'canvas' : 'chat');
+      setOriginalPrompt(false);
       setWorkflowMode(nextWorkflowMode);
       setAgentMode(nextAgentMode);
       setPreferredModel(nextPreferredModel);
@@ -1570,6 +1625,7 @@ export function VisualAgentBoard({
     setCommandInput('');
     setPinnedPlaybook(null);
     setRemixVars(null);
+    setOriginalPrompt(false);
     setWorkflowMode('plan');
     setAgentMode('image');
     setPreferredModel(userDefaultModels.imageModel);
@@ -1939,11 +1995,10 @@ export function VisualAgentBoard({
                   variant="hero"
                   value={commandInput}
                   onChange={setCommandInput}
-                  onSubmit={(text) => dispatchMission(text, workflowMode)}
+                  {...composerRouting}
                   onStop={stop}
                   isRunning={isRunning}
                   workflowMode={workflowMode}
-                  onChangeWorkflowMode={setWorkflowMode}
                   preferredModel={preferredModel}
                   onChangeModel={setPreferredModel}
                   userDefaultModels={userDefaultModels}
@@ -2455,11 +2510,10 @@ export function VisualAgentBoard({
                 variant="sidebar"
                 value={commandInput}
                 onChange={setCommandInput}
-                  onSubmit={(text) => dispatchMission(text, workflowMode)}
+                  {...composerRouting}
                 onStop={stop}
                 isRunning={isRunning}
                 workflowMode={workflowMode}
-                onChangeWorkflowMode={setWorkflowMode}
                 preferredModel={preferredModel}
                 onChangeModel={setPreferredModel}
                 userDefaultModels={userDefaultModels}
@@ -3043,6 +3097,7 @@ export function VisualAgentBoard({
                                                 ].slice(0, MAX_REFERENCES);
                                               }
                                             }
+                                            setOriginalPrompt(false);
                                             setSelectedCard(card);
                                             setAgentMode(act.mode);
                                             setPreferredModel(act.model);
@@ -3279,6 +3334,7 @@ export function VisualAgentBoard({
                                                 : isZh
                                                   ? '最匹配本商品的商业运镜'
                                                   : 'director-recommended commercial camera motion';
+                                          setOriginalPrompt(false);
                                           setSelectedCard(card);
                                           setAgentMode('video');
                                           setPreferredModel(activeModelDef.id);

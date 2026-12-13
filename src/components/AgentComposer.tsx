@@ -55,6 +55,7 @@ export function AgentComposer({
   value,
   onChange,
   onSubmit,
+  originalPrompt, onChangeOriginal, submittingOriginal,
   onStop,
   isRunning,
   workflowMode,
@@ -78,6 +79,9 @@ export function AgentComposer({
   variant: 'hero' | 'dock' | 'sidebar';
   value: string;
   onChange: (val: string) => void;
+  originalPrompt: boolean;
+  onChangeOriginal: (enabled: boolean) => void;
+  submittingOriginal: boolean;
   onSubmit: (overrideText?: string) => void;
   onStop: () => void;
   isRunning: boolean;
@@ -135,11 +139,12 @@ export function AgentComposer({
   }, [availableRatios, preferredRatio, onChangeRatio]);
 
   const quoteOptions = {
+    aspectRatio: preferredRatio === 'Auto' ? undefined : preferredRatio,
     referenceCount: new Set(attachedRefs.map(r => r.url)).size,
     usesFrames: attachedRefs.some(r => r.role === 'first_frame' || r.role === 'last_frame'),
   };
   const directCredits = normalizeMediaParams(activeModel.id, quoteOptions).credits;
-  const chatTurn=!!value.trim() && conversationOnly(value);
+  const chatTurn = !originalPrompt && !!value.trim() && conversationOnly(value);
   const requiresRefPhoto =
     !activeModel.supportsTextToMedia && attachedRefs.length === 0;
   const canSubmitUtilityNoPrompt =
@@ -334,7 +339,7 @@ export function AgentComposer({
             </button>
           </div>
           <span className="hidden text-[11.5px] font-medium text-[#7A756A] sm:inline">
-            {workflowMode === 'direct' ? s2.workflowDirectHint : s2.workflowPlanHint}
+            {!originalPrompt && (workflowMode === 'direct' ? s2.workflowDirectHint : s2.workflowPlanHint)}
           </span>
         </div>
       )}
@@ -471,6 +476,17 @@ export function AgentComposer({
         </div>
       )}
 
+      {workflowMode === 'direct' && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label className="inline-flex min-h-7 cursor-pointer items-center gap-2 text-xs font-semibold text-[#37342D]">
+            <input type="checkbox" className="size-4 accent-[#141413]" checked={originalPrompt}
+              disabled={isRunning || submittingOriginal} onChange={e => onChangeOriginal(e.target.checked)} />
+            {studioText(locale, 'originalPrompt')}
+          </label>
+          {originalPrompt && <span className="text-xs text-[#665B40]">{studioText(locale, 'originalHint')}</span>}
+        </div>
+      )}
+
       {/* Main Two-Tier Tactile Studio Composer */}
       <div
         onDragOver={(e) => {
@@ -549,7 +565,7 @@ export function AgentComposer({
             onChange={(e) => onChange(e.target.value)}
             onPaste={handlePaste}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (!originalPrompt && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 if (
                   !isRunning &&
@@ -571,6 +587,7 @@ export function AgentComposer({
             placeholder={
               canSubmitUtilityNoPrompt
                 ? activeModel.name + ' · ' + studioText(locale, 'ready')
+                : originalPrompt ? studioText(locale, 'originalPlaceholder')
                 : isSidebar
                   ? selectedCard
                     ? `${ui.refiningCard} ${selectedCard.title}`
@@ -989,7 +1006,7 @@ export function AgentComposer({
                 <Square className="h-3 w-3 fill-current" />
                 <span>{ui.stopBtn}</span>
               </button>
-            ) : workflowMode === 'direct' && requiresRefPhoto && !value.trim() ? (
+            ) : workflowMode === 'direct' && requiresRefPhoto && (originalPrompt || !value.trim()) ? (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -1014,7 +1031,7 @@ export function AgentComposer({
                           : 'Animate this reference image smoothly with natural cinematic motion'
                   )
                 }
-                disabled={!value.trim() && !canSubmitUtilityNoPrompt}
+                disabled={(!value.trim() && !canSubmitUtilityNoPrompt) || (originalPrompt && (uploading || submittingOriginal))}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#141413] text-xs font-bold text-white transition hover:bg-[#2A2A26] disabled:opacity-35 ${
                   variant === 'hero'
                     ? 'h-11 w-full px-4 sm:h-8 sm:w-auto'
@@ -1044,7 +1061,7 @@ export function AgentComposer({
       </div>
 
       {/* Quick Prompt Helper Pills (only in Hero state when empty — horizontal swipe on mobile, centered wrap on desktop) */}
-      {variant === 'hero' && !value.trim() && (
+      {variant === 'hero' && !originalPrompt && !value.trim() && (
         <div className="no-scrollbar -mx-4 mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0 sm:pb-0">
           {quickTemplates.map((qt) => (
             <button
