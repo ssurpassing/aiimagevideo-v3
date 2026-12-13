@@ -47,6 +47,8 @@ services:
         NEXT_PUBLIC_DEFAULT_LOCALE: ${NEXT_PUBLIC_DEFAULT_LOCALE:-en}
     image: aiimagevideo-v3:latest
     container_name: aiiv-app
+    volumes:
+      - ./.env.google:/run/aiiv-google:ro
     restart: unless-stopped
     depends_on:
       postgres:

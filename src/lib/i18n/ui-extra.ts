@@ -1775,6 +1775,8 @@ const opsLabels: Record<string,string[]> = {
   processing: ["处理中","Processing"],
   view: ["浏览","Page view"],
   suspend: ["暂停账号","Suspend account"],
+  gaActive: ["活跃用户","Active users"],
+  gaViews: ["浏览量","Views"],
   clicks: ["点击","Clicks"],
   impressions: ["展示","Impressions"],
   name: ["名称","Name"],

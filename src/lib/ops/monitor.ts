@@ -1,4 +1,4 @@
-import { refreshSearchConsole } from './search-console';
+import { refreshSearchConsole, refreshAnalytics } from './search-console';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import { ensureOps, control, eventSQL, saveSQL, record } from './events';
@@ -106,7 +106,10 @@ export async function monitor() {
     return updates;
   });
   for (const u of transitions) await notify(u.key, u.open, u.value);
-  await refreshSearchConsole(now).catch(() => record('service', 'GSC', null, { ok: false }));
+  await Promise.all([
+    refreshSearchConsole(now).catch(() => record('service', 'GSC', null, { ok: false })),
+    refreshAnalytics(now).catch(() => record('service', 'GA4', null, { ok: false })),
+  ]);
   const day = localDay(now - 86400000);
   if ((await control('dailyDay', '')) !== day) {
     const data = await metrics(windowFor(new URLSearchParams('period=yesterday')), false);

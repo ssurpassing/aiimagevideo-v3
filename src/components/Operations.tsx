@@ -40,6 +40,7 @@ type Snapshot = {
     };
     balance: Row;
     costs: Row;
+    ga4: { startDate: string; endDate: string; rows: Row[] };
     gsc: { startDate: string; endDate: string; rows: Row[] };
   };
   summary: Collection & {
@@ -788,6 +789,16 @@ function Desk({ params }: { params: string }) {
                   )}
                 </Panel>
               ))}
+              <Panel
+                title="Google Analytics 4"
+                extra={state.ga4 && <small>{state.ga4.startDate} – {state.ga4.endDate}</small>}
+              >
+                {state.ga4 ? (
+                  rows(['subject', 'gaActive', 'gaViews'], state.ga4.rows)
+                ) : (
+                  <p>{t('noConfig')}</p>
+                )}
+              </Panel>
               <Panel
                 title="Google Search Console"
                 extra={

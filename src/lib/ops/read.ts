@@ -78,7 +78,7 @@ export async function readOps(p: URLSearchParams) {
     return { tasks };
   }
   const controls = await db.execute(
-    sql`select key,value,changed from v3_ops_control where key in ('machine','alerts','inventory','balance','costs','gsc')`,
+    sql`select key,value,changed from v3_ops_control where key in ('machine','alerts','inventory','balance','costs','gsc','ga4')`,
   );
   const state = Object.fromEntries(controls.map((c) => [String(c.key), c.value]));
   const common = {
