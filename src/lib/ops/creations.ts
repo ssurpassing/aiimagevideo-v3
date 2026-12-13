@@ -1,3 +1,4 @@
+import { isContentFilterError, possibleDirectorDecline } from '@/lib/ai/creative-review';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -28,7 +29,7 @@ export type Entry = Target & {
 export const pageSize = 25;
 
 // A board id is client supplied. Never associate it with another account's messages.
-const tasks = sql`select t.id,t.user_id,t.model,t.status,t.prompt,t.options,t.input_image_urls,
+const tasks = sql`select t.id,t.user_id,t.model,t.status,t.error_message,t.prompt,t.options,t.input_image_urls,
  t.task_result,t.media_type,t.cost_credits,s.id sid,t.created_at at time zone 'UTC' ts
  from ai_task t left join v3_creative_session s on s.id=nullif(t.options,'')::jsonb->>'sessionId' and s.user_id=t.user_id
  where t.scene in ('v3-studio','v3-stitch')`;
@@ -82,7 +83,7 @@ export function creationDetail(v: Target) {
  (select json_agg(json_build_object('id',m.id,'role',m.role,'at',m.created_at,'parts',m.parts_json) order by m.created_at,m.id)
  from v3_creative_message m where m.session_id=r.sid and (m.user_id is not distinct from r.uid) and role in ('user','assistant')) messages,
  (select json_agg(json_build_object('id',t.id,'at',t.ts,'model',t.model,'media',t.media_type,'status',t.status,'credits',t.cost_credits,
- 'prompt',t.prompt,'opts',nullif(t.options,'')::jsonb,'refs',nullif(t.input_image_urls,'')::jsonb,
+ 'error',t.error_message,'prompt',t.prompt,'opts',nullif(t.options,'')::jsonb,'refs',nullif(t.input_image_urls,'')::jsonb,
  'urls',coalesce(result->'mediaUrls',result->'imageUrls'),'expiry',result->>'expiresAt') order by ts,t.id)
  from tasks t cross join lateral (select nullif(t.task_result,'')::jsonb result) x
  where t.user_id=r.uid and (t.id=r.tid or t.sid=r.sid)) renders
@@ -103,6 +104,8 @@ export function presentCreation(row: Record<string, unknown>, domain: string) {
     .map(object)
     .map((m) => {
       const parts = array(m.parts).map(object);
+      const body = parts.filter((p) => p.type === 'text').map((p) => text(p.text)).join('\n');
+      const filtered = parts.some(p => p.type === 'data-director-review' && p.data === 'content-filter');
       const cards = parts
         .flatMap((p) => array(object(p.output).conceptCards).map(object))
         .map((c) => ({ name: text(c.title), prompt: text(c.prompt), id: text(c.cardId) }));
@@ -111,10 +114,9 @@ export function presentCreation(row: Record<string, unknown>, domain: string) {
         at: text(m.at),
         role: text(m.role),
         cards,
-        body: parts
-          .filter((p) => p.type === 'text')
-          .map((p) => text(p.text))
-          .join('\n'),
+        body,
+        review: m.role !== 'assistant' ? null : filtered ? 'directorFilter'
+          : !cards.length && possibleDirectorDecline(body) ? 'possibleDecline' : null,
         refs: urls(parts.filter((p) => p.type === 'file').map((p) => p.url)),
         tools: parts
           .map((p) => text(p.type))
@@ -133,6 +135,7 @@ export function presentCreation(row: Record<string, unknown>, domain: string) {
         model: text(t.model),
         video: t.media === 'video',
         status: text(t.status),
+        filtered: t.status === 'failed' && isContentFilterError(t.error),
         credits: Number(t.credits),
         prompt: text(t.prompt),
         title: text(opts.title),

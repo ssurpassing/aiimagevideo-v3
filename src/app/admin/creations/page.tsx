@@ -164,6 +164,7 @@ function Detail({ detail }: { detail: Target }) {
                   <b>{t(m.role === 'user' ? 'rawUser' : 'assistantReply')}</b>
                   <time>{date(m.at)}</time>
                 </header>
+                {m.review && <small className="font-semibold text-amber-800">{t(m.review)}</small>}
                 {m.body && <div className="whitespace-pre-wrap leading-6">{m.body}</div>}
                 {m.refs.length > 0 && <Media urls={m.refs} domain={d.domain} />}
                 {m.tools.length > 0 && <small>{m.tools.join(' · ')}</small>}
@@ -196,6 +197,7 @@ function Detail({ detail }: { detail: Target }) {
                 <header>
                   <b>{modelName(r.model)}</b>
                   <b data-state={r.status}>{t(r.status)}</b>
+                  {r.filtered && <small className="font-semibold text-amber-800">{t('mediaFilter')}</small>}
                   <time>{date(r.at)}</time>
                 </header>
                 <small>

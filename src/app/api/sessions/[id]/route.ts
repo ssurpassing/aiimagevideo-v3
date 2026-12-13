@@ -116,7 +116,7 @@ export async function GET(
     messages: msgs.map((m) => ({
       id: m.id,
       role: m.role,
-      parts: Array.isArray(m.partsJson) ? m.partsJson : [],
+      parts: Array.isArray(m.partsJson) ? m.partsJson.filter((p) => (p as {type?:string} | null)?.type !== 'data-director-review') : [],
     })),
     tasks,
   });

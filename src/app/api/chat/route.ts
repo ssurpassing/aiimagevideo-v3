@@ -1,3 +1,4 @@
+import { creativeReview, isContentFilterError } from '@/lib/ai/creative-review';
 import {conversationOnly} from '@/lib/ai/conversation';
 import { studioTools } from '@/lib/ai/studio-tools';
 import { normalizeLocale } from '@/lib/i18n/locale';
@@ -743,10 +744,17 @@ export async function POST(req: Request) {
       }),
     };
 
+    let providerFiltered = false;
     const stream = createUIMessageStream({
       originalMessages: messages,
       execute: async ({ writer }) => {
         let llmProducedOutput = false;
+        const reply = (label: 'chatFiltered' | 'chatAsk') => {
+          const id = crypto.randomUUID();
+          writer.write({ type: 'text-start', id });
+          writer.write({ type: 'text-delta', id, delta: opsText(normalizeLocale(body.locale), label) });
+          writer.write({ type: 'text-end', id });
+        };
         let llmErrorText = '';
         let activeModelId = 'unknown';
         let activeProviderType = 'unknown';
@@ -758,7 +766,10 @@ export async function POST(req: Request) {
 
           const result = streamText({
             model,
-            system: `${BOARD_AGENT_SYSTEM_PROMPT}${contextBlock}`,
+            system: `${BOARD_AGENT_SYSTEM_PROMPT}\n${creativeReview}\n${contextBlock}`,
+            onError: ({ error }) => {
+              if (isContentFilterError(error)) providerFiltered = true;
+            },
             messages: convertToModelMessages(messages),
             tools: boardTools,
             activeTools:(Object.keys(boardTools) as Array<keyof typeof boardTools>).filter(k=>
@@ -772,6 +783,12 @@ export async function POST(req: Request) {
             if (done) break;
             if (!value) continue;
 
+            if (value.type === 'finish' && value.finishReason === 'content-filter') providerFiltered = true;
+            if (value.type === 'error' && isContentFilterError(value.errorText)) providerFiltered = true;
+            if (value.type === 'finish' && providerFiltered && !llmProducedOutput) {
+              reply('chatFiltered');
+              llmProducedOutput = true;
+            }
             if (value.type === 'error' && !llmProducedOutput) {
               llmErrorText = value.errorText || 'LLM authentication failed';
               await reader.cancel().catch(() => {});
@@ -779,7 +796,7 @@ export async function POST(req: Request) {
             }
 
             if (
-              value.type === 'text-delta' ||
+              (value.type === 'text-delta' && !!value.delta.trim()) ||
               value.type === 'tool-input-available' ||
               value.type === 'tool-output-available'
             ) {
@@ -801,11 +818,13 @@ export async function POST(req: Request) {
               latencyMs: Date.now() - startedAt,
               toolCallsCount,
               status: 'ok',
+              errorMessage: providerFiltered ? 'content-filter' : undefined,
               userId: user?.id || null,
               sessionId,
             });
           }
         } catch (err) {
+          providerFiltered ||= isContentFilterError(err);
           if (!llmProducedOutput) {
             llmErrorText = err instanceof Error ? err.message : 'Upstream LLM unavailable';
           }
@@ -819,7 +838,7 @@ export async function POST(req: Request) {
             latencyMs: Date.now() - startedAt,
             toolCallsCount,
             status: 'fallback',
-            errorMessage: llmErrorText,
+            errorMessage: providerFiltered ? 'content-filter' : llmErrorText,
             userId: user?.id || null,
             sessionId,
           });
@@ -828,16 +847,13 @@ export async function POST(req: Request) {
             source: 'api-chat',
             route: '/api/chat',
             latencyMs: Date.now() - startedAt,
-            message: `Agent LLM fallback triggered: ${llmErrorText}`,
+            message: providerFiltered ? 'Text provider reported content-filter' : `Agent LLM fallback triggered: ${llmErrorText}`,
             userId: user?.id || null,
             meta: { model: activeModelId, sessionId },
           });
 
-          if(discussing||direct||messages.length>1){
-            const id=crypto.randomUUID();
-            writer.write({type:'text-start',id});
-            writer.write({type:'text-delta',id,delta:opsText(normalizeLocale(body.locale),'chatAsk')});
-            writer.write({type:'text-end',id});
+          if (providerFiltered || discussing || direct || messages.length > 1) {
+            reply(providerFiltered ? 'chatFiltered' : 'chatAsk');
             return;
           }
           const kbCallId = `call_kb_${crypto.randomBytes(4).toString('hex')}`;
@@ -925,7 +941,9 @@ export async function POST(req: Request) {
               sessionId,
               userId: user?.id || null,
               role: 'assistant',
-              partsJson: lastAssistant.parts as unknown[],
+              partsJson: providerFiltered
+                ? [...lastAssistant.parts, { type: 'data-director-review', data: 'content-filter' }]
+                : lastAssistant.parts as unknown[],
             })
             .onConflictDoNothing()
             .catch(() => {});

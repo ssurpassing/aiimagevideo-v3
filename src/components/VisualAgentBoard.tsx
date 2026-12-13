@@ -2,6 +2,7 @@
 
 import { BoardPreview } from './BoardPreview';
 import { PlaybookImage } from '@/components/PlaybookImage';
+import { isContentFilterError } from '@/lib/ai/creative-review';
 import { conversationOnly } from '@/lib/ai/conversation';
 import { opsText } from '@/lib/i18n/ui-extra';
 import { track } from './UsageEvents';
@@ -222,6 +223,9 @@ function formatFriendlyRenderError(
 ): { title: string; advice: string; technical: string } {
   const technical = (rawError || '').trim();
   const lower = technical.toLowerCase();
+  if (isContentFilterError(technical)) {
+    return { title: errs.safetyTitle, advice: errs.safetyAdvice, technical };
+  }
 
   if (
     lower.includes('internal error') ||
@@ -237,17 +241,6 @@ function formatFriendlyRenderError(
 
   if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('aborted')) {
     return { title: errs.timeoutTitle, advice: errs.timeoutAdvice, technical };
-  }
-
-  if (
-    lower.includes('safety') ||
-    lower.includes('nsfw') ||
-    lower.includes('policy') ||
-    lower.includes('violat') ||
-    lower.includes('moderation') ||
-    lower.includes('sensitive')
-  ) {
-    return { title: errs.safetyTitle, advice: errs.safetyAdvice, technical };
   }
 
   if (
@@ -3093,7 +3086,8 @@ export function VisualAgentBoard({
                                   renderState.error,
                                   v3s.errors
                                 );
-                                const fallbackModels = getFallbackModelsForCard(
+                                const filtered = isContentFilterError(friendly.technical);
+                                const fallbackModels = filtered ? [] : getFallbackModelsForCard(
                                   activeModelDef.id,
                                   activeModelDef.mediaType,
                                   attachedUrls.length > 0
@@ -3127,12 +3121,16 @@ export function VisualAgentBoard({
                                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                       <button
                                         type="button"
-                                        onClick={() => handleRenderCard(card)}
+                                        onClick={() => {
+                                          if (!filtered) return handleRenderCard(card);
+                                          setSettingsCardId(null);
+                                          setExpandedPromptCardId(card.cardId);
+                                        }}
                                         className="inline-flex items-center gap-1 rounded-lg bg-[#141413] px-2.5 py-1.5 text-[10.5px] font-bold text-[#FACC15] transition hover:bg-[#2A2A26]"
                                       >
-                                        <RefreshCw className="h-3 w-3" />
+                                        {!filtered && <RefreshCw className="h-3 w-3" />}
                                         <span>
-                                          {`${v3s.retry} (${liveCredits} ${ui.crUnit})`}
+                                          {filtered ? ui.advancedPrompt : `${v3s.retry} (${liveCredits} ${ui.crUnit})`}
                                         </span>
                                       </button>
 
