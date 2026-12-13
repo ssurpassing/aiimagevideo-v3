@@ -67,6 +67,7 @@ export async function GET(req: Request) {
   return Response.json({
     tasks: tasks.map((t) => ({
       ...t,
+      prompt: ['v3-studio','v3-stitch'].includes(t.scene) ? undefined : t.prompt,
       imageUrl: extractImageUrl(t.taskResult),
       taskResult: undefined,
     })),

@@ -146,3 +146,5 @@ npm run build
 - `V3_MAINTENANCE=1` 开启 5 分钟采样。数据库首次使用自动创建 v3_ops_event 和 v3_ops_control。普通事件保留 210 天，审计、告警、恢复和日报单独保留。监控含内部流量，资源连续两次超标才告警。Kie 余额约每 10 分钟读取，R2 每小时只读盘点，超过 100 页显示部分数据。视频清理由独立任务执行。GitHub Actions V3 availability 每小时计划四次检查预发布首页和 /api/health。
 - 每日按北京时间汇总昨天数据。默认不会自动调用付费模型。可在应用私有环境变量配置 OPS_DAILY_AI_LOCALE 为 zh 或 en。手动分析也使用模型。OPS_TELEGRAM_TOKEN 与 OPS_TELEGRAM_CHAT_ID 同时配置后才向外发送异常与恢复。Search Console 只读 OAuth 需要 OPS_GSC_SITE、OPS_GSC_CLIENT_ID、OPS_GSC_CLIENT_SECRET 和 OPS_GSC_REFRESH_TOKEN，展示截至三天前的 28 天内前 25 个页面。
 - 成本按成功任务积分与模型目录比例、聊天估算、手工月成本和费率计算。月成本按 30 天折算。续费优先使用账单实收，缺失时用订阅价格估计。未扣 Stripe 实际退款、争议和税费。模型同步只查询已有任务，不创建新任务。人工核对告警后再操作。
+
+- 后台「用户创作记录」在 `/admin/creations`。列表含管理员、独立任务和未关联账号的画板，按邮箱、关键词、模型、状态和北京时间筛选。详情以画板 ID 和所属账号关联，显示该画板保存的全部对话及任务。方案提示词来自 AI 返回的概念卡，实际提示词来自任务表。无关联时不推断用户原话。查看详情写入 viewCreation 审计，不记录提示词正文。已过期视频不返回预览地址。

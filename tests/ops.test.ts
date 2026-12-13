@@ -1,3 +1,4 @@
+import { creationDetail, creationList, filters, presentCreation } from '../src/lib/ops/creations';
 import { adminLocale, SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
 import { opsText } from '../src/lib/i18n/ui-extra';
 import { alertSQL, changes } from '../src/lib/ops/monitor';
@@ -101,6 +102,43 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
   const result = (await db.execute(metricsQuery(r, false))).rows[0];
   assert.equal((result.models as { returned: number }[])[0].returned, 11);
   assert.equal(Number((await db.execute(alertSQL)).rows[0].refunds), 1);
+  await pg.exec(`
+    insert into v3_creative_session(id,user_id,title,updated_at) values ('board','b','Board',now()),('empty','a','No render',now()),('guest',null,'Unlinked',now());
+    insert into v3_creative_message(id,session_id,user_id,role,parts_json,created_at)
+    select i::text,'board','b','user',jsonb_build_array(jsonb_build_object('type','text','text','needle'||repeat('x',500))),now() from generate_series(1,15) i;
+    insert into ai_task(id,user_id,scene,model,status,options,prompt,created_at) values
+      ('one','b','v3-studio','m','completed','{"sessionId":"board"}','original',now()),
+      ('foreign','a','v3-studio','m','completed','{"sessionId":"board"}','private',now());
+  `);
+  const search = async (q: object) => (await db.execute(creationList(filters.parse(q)))).rows;
+  assert.equal(
+    (
+      await search({
+        q: 'needle',
+        model: 'm',
+        from: '2020-01-01',
+        to: '2099-01-01',
+        status: 'completed',
+      })
+    ).length,
+    1,
+  );
+  assert.equal((await search({ uid: 'a', q: 'needle' })).length, 0);
+  assert.equal((await search({ q: 'No render' })).length, 1);
+  const get = async (id: string) =>
+    presentCreation((await db.execute(creationDetail({ kind: 'task', id }))).rows[0], '');
+  const detail = await get('one');
+  assert.equal(detail.messages.length, 15);
+  assert.equal(detail.messages[0].body.length, 506);
+  assert.deepEqual(
+    detail.renders.map((t) => t.prompt),
+    ['original'],
+  );
+  assert.equal((await get('foreign')).messages.length, 0);
+  assert.equal((await search({ q: 'Unlinked' })).length, 1);
+  assert.ok((await search({})).length > 0);
+  const board = (await db.execute(creationDetail({ kind: 'session', id: 'board' }))).rows[0];
+  assert.equal(presentCreation(board, '').renders.length, 1);
 });
 
 test('admin language is independent of the six public languages', () => {
@@ -110,4 +148,36 @@ test('admin language is independent of the six public languages', () => {
     if (code !== 'en') assert.equal(opsText(adminLocale(code), 'overview'), '运营总览');
     assert.notEqual(opsText(code, 'missing'), 'missing');
   }
+});
+
+test('creation previews omit expired media, provider internals and unsupported links', () => {
+  const view = presentCreation(
+    {
+      renders: [
+        {
+          urls: ['https://example.org/film.mp4'],
+          expiry: '2020-01-01',
+          opts: { secret: 'internal' },
+          refs: ['javascript:void(0)', 'https://example.org/ok.jpg'],
+        },
+      ],
+      messages: [
+        {
+          parts: [
+            {
+              type: 'tool-publish_visual_board',
+              output: { conceptCards: [{ cardId: 'x', prompt: 'concept' }] },
+            },
+            { type: 'reasoning', text: 'internal' },
+          ],
+        },
+      ],
+    },
+    '',
+  );
+  assert.equal(view.renders[0].expired, true);
+  assert.deepEqual(view.renders[0].urls, []);
+  assert.deepEqual(view.renders[0].refs, ['https://example.org/ok.jpg']);
+  assert.equal(view.messages[0].cards[0].prompt, 'concept');
+  assert.ok(!JSON.stringify(view).includes('internal'));
 });

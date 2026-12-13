@@ -415,6 +415,7 @@ export default function AdminAnalyticsPage() {
                     )}
                   </button>
 
+                  {open && <a className="inline-block mx-4 mb-3 underline text-teal-800" href={'/admin/creations?session='+encodeURIComponent(s.id)}>{opsText(locale,'viewChat')} ↗</a>}
                   {open && s.transcript.length > 0 && (
                     <div className="mt-3 space-y-2 border-t border-[#E7E4DC] pt-3">
                       {s.transcript.map((m, idx) => (

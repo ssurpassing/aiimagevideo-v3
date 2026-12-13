@@ -805,7 +805,7 @@ function Desk({ params }: { params: string }) {
               reports.map((r) => [
                 date(r.at),
                 r.actor,
-                r.subject,
+                t(String(r.subject)),
                 r.data.target,
                 JSON.stringify(r.data.value ?? '—'),
               ]),
@@ -922,7 +922,7 @@ function Desk({ params }: { params: string }) {
               list.map((r) => [
                 date(r.at),
                 <Link href={nav('user') + '&id=' + encodeURIComponent(String(r.uid))}>{r.email}</Link>,
-                r.model,
+                <Link prefetch={false} href={'/admin/creations?task='+encodeURIComponent(String(r.id))}>{r.model} ↗<br/>{t('viewCreation')}</Link>,
                 <b data-state={r.status}>{t(String(r.status))}</b>,
                 r.seconds,
                 r.credits,
@@ -948,7 +948,7 @@ function Desk({ params }: { params: string }) {
               extra={<Link href="/admin/users">{t('users')} ↗</Link>}
             >
               <p>
-                {u.email} · {id}
+                {u.email} · {id}　<Link prefetch={false} href={'/admin/creations?uid='+encodeURIComponent(id)}>{t('creations')} ↗</Link>
               </p>
               <Grid
                 items={[

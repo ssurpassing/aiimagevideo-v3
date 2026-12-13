@@ -1,4 +1,5 @@
 'use client';
+import {opsText} from '@/lib/i18n/ui-extra';
 
 import { useEffect, useState } from 'react';
 import { Loader2, Image as ImageIcon, Layers, ExternalLink } from 'lucide-react';
@@ -10,7 +11,8 @@ type TasksData = {
     userEmail: string | null;
     model: string;
     provider: string;
-    prompt: string;
+    prompt?: string;
+    scene: string;
     status: string;
     costCredits: number;
     errorMessage: string | null;
@@ -147,9 +149,9 @@ export default function AdminTasksPage() {
                         </div>
                       </td>
                       <td className="max-w-md px-4 py-3">
-                        <p className="line-clamp-2 font-mono text-[11px] text-[#4E4A42]">
-                          {t.prompt}
-                        </p>
+                        {['v3-studio','v3-stitch'].includes(t.scene) ?
+                          <a className="text-teal-800 underline" href={'/admin/creations?task='+encodeURIComponent(t.id)}>{opsText(locale,'viewCreation')} ↗</a>
+                          : <p className="whitespace-pre-wrap">{t.prompt}</p>}
                       </td>
                       <td className="px-5 py-3 text-[11px] text-[#7A756A]">
                         {new Date(t.createdAt).toLocaleString()}
@@ -181,7 +183,7 @@ export default function AdminTasksPage() {
               <tbody className="divide-y divide-[#F1EFE8]">
                 {data.boards.map((b) => (
                   <tr key={b.id}>
-                    <td className="px-5 py-3 font-bold text-[#141413]">{b.title}</td>
+                    <td className="px-5 py-3 font-bold text-[#141413]"><a className="underline" href={'/admin/creations?session='+encodeURIComponent(b.id)}>{b.title} ↗</a></td>
                     <td className="px-4 py-3">
                       <span className="rounded bg-[#FAF9F5] px-2 py-0.5 font-mono text-[10.5px] border border-[#E7E4DC]">
                         {b.vertical}

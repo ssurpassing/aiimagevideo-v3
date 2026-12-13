@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
+  MessagesSquare,
   BookOpen,
   Database,
   Users,
@@ -46,7 +47,7 @@ export function AdminShell({
   const groups = [
     ['operations', ['overview', 'reports', 'snapshot']],
     ['system', ['health', 'models', 'queue', 'storage', 'telemetry', 'tasks']],
-    ['audience', ['growth', 'users', 'analytics']],
+    ['audience', ['growth', 'creations', 'users', 'analytics']],
     ['money', ['finance', 'billing']],
     ['content', ['seo', 'playbooks', 'kb', 'settings', 'audit']],
   ] as const;
@@ -60,6 +61,7 @@ export function AdminShell({
     storage: [HardDrive],
     telemetry: [Activity, t.admin.telemetry],
     tasks: [ImageIcon, t.admin.tasks],
+    creations: [MessagesSquare, opsText(locale, 'creations')],
     growth: [ChartNoAxesCombined],
     users: [Users, t.admin.users],
     analytics: [Sparkles, t.admin.analytics],

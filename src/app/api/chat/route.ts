@@ -693,6 +693,7 @@ export async function POST(req: Request) {
                 referenceImageUrls && referenceImageUrls.length > 0
                   ? referenceImageUrls
                   : attachedImageUrls,
+              cardId: cardId || 'dir-a',
               sessionId,
             });
             return { ...submitted, cardId: cardId || 'dir-a', prompt };
