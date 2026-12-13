@@ -11,8 +11,6 @@ RUN npm ci --no-audit --no-fund
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ARG LEGACY_ORIGIN
-ENV LEGACY_ORIGIN=${LEGACY_ORIGIN}
 ARG NEXT_PUBLIC_APP_URL=https://v3.aiimagevideo.io
 ARG NEXT_PUBLIC_APP_NAME=AIImageVideo
 ARG NEXT_PUBLIC_DEFAULT_LOCALE=en

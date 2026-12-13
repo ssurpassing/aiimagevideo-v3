@@ -1,3 +1,4 @@
+import guides from '@/lib/seo/guide-paths.json';
 import type { MetadataRoute } from 'next';
 import { desc, eq } from 'drizzle-orm';
 import { getAppBaseUrl, getDb } from '@/lib/db';
@@ -64,5 +65,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('[sitemap] Playbook query skipped:', err);
   }
 
+  for (const path of guides) entries.push({ url: base + path, changeFrequency: 'yearly' });
   return entries;
 }

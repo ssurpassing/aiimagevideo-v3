@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seedance 2 vs HappyHorse 参照ワークフロー比較（2026年版）完全ガイド</title><meta name="description" content="Seedance 2 と HappyHorse 1.1 をテキスト、画像、参照による動画作成の観点から比較し、現在のフォーマット、長さの制限、クレジットレート、テスト手順を日本語で丁寧に解説する比較記事です。">
+<link rel="canonical" href="https://aiimagevideo.io/ja/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="en" href="https://aiimagevideo.io/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="zh" href="https://aiimagevideo.io/zh/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="ja" href="https://aiimagevideo.io/ja/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="ko" href="https://aiimagevideo.io/ko/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="fr" href="https://aiimagevideo.io/fr/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="de" href="https://aiimagevideo.io/de/blog/seedance-2-vs-happyhorse-comparison-2026"><link rel="alternate" hreflang="es" href="https://aiimagevideo.io/es/blog/seedance-2-vs-happyhorse-comparison-2026">
+<meta property="og:title" content="Seedance 2 vs HappyHorse 参照ワークフロー比較（2026年版）完全ガイド"><meta property="og:description" content="Seedance 2 と HappyHorse 1.1 をテキスト、画像、参照による動画作成の観点から比較し、現在のフォーマット、長さの制限、クレジットレート、テスト手順を日本語で丁寧に解説する比較記事です。"><meta property="og:url" content="https://aiimagevideo.io/ja/blog/seedance-2-vs-happyhorse-comparison-2026">
+<link rel="stylesheet" href="/guides.css"></head>
+<body><header><div><a class="brand" href="/">AIImageVideo</a><nav><a href="/ja/blog">Blog</a><a href="/pricing">料金</a></nav><a class="start" href="/studio?mode=video">スタジオを開く →</a></div></header>
+<main><div class="hero"><h1>Seedance 2 vs HappyHorse 参照ワークフロー比較（2026年版）完全ガイド</h1><p class="notice">旧版のガイドです。現在のモデルと料金はスタジオでご確認ください。 <a href="/pricing">料金</a></p><a class="start" href="/studio?mode=video">スタジオを開く →</a></div>
+<div class="copy"><article><div><p><strong>結論（短答）：</strong> 参照に動画や音声が含まれる場合、最初と最後のフレームでショットを定義する必要がある場合、または 480p／720p の納品で十分な場合は <strong>Seedance 2</strong> を選んでください。ワークフローがテキストのみ、1枚の画像のアニメーション化、または複数画像の参照セットで、720p または 1080p の出力が必要な場合は <strong>HappyHorse 1.1</strong> を選んでください。この推奨は、現在のコントロールをブリーフに適合させることに関するものです。ライブベンチマークに基づくものではなく、視覚品質の勝者を宣言するものでもありません。</p>
+<p>両方とも <a href="/studio?mode=video">Text to Video</a> と <a href="/studio?mode=video">Image to Video</a> で評価できます。最も公平な最初のラウンドは、両方が受け付けるプロンプトまたは1枚の開始画像を使用し、参照固有のテストは後で行います。</p>
+<h2>Seedance 2 vs HappyHorse：一覧比較</h2>
+<table><thead><tr><th>判断基準</th><th>Seedance 2</th><th>HappyHorse 1.1</th></tr></thead><tbody><tr><td>現在のワークフロー</td><td>テキスト、画像、参照から動画</td><td>テキスト、画像、参照から動画</td></tr><tr><td>参照入力の範囲</td><td>画像、動画、音声</td><td>参照モードで最大9枚の参照画像</td></tr><tr><td>画像から動画の入力</td><td>最初のフレーム。オプションで最後のフレーム</td><td>画像から動画モードでは厳密に1枚の画像</td></tr><tr><td>長さ</td><td>4〜15秒</td><td>3〜15秒</td></tr><tr><td>解像度</td><td>480p、720p</td><td>720p、1080p</td></tr><tr><td>アスペクト比</td><td>Adaptive と 21:9 を含む7つの選択肢</td><td>テキスト／参照モードで 4:5、5:4、9:21、21:9 を含む9つの選択肢</td></tr><tr><td>音声</td><td>生成音声と参照音声入力が登録されている</td><td>HappyHorse 1.1 には音声生成または音声入力機能は記載されていない</td></tr><tr><td>現在のクレジット単位</td><td>課金対象秒あたり</td><td>出力秒あたり</td></tr><tr><td>最適なワークフロー（編集上の推奨）</td><td>混合メディア参照によるディレクション</td><td>テキスト、1枚の画像、または画像セット参照によるディレクション</td></tr></tbody></table>
+<h2>混合メディアディレクションと画像参照ディレクション</h2>
+<p>Seedance 2 は広範な参照パッケージをサポートしています：画像、動画、音声、そして独立した最初のフレーム／最後のフレームパスです。現在、480p または 720p で 4〜15 秒の生成が可能です。アスペクト比の選択肢は 1:1、4:3、3:4、16:9、9:16、21:9、Adaptive です。現在の統合では最初／最後のフレームと参照メディアを組み合わせないため、クリエイターは適切な入力分岐を選択する必要があります。</p>
+<p>HappyHorse 1.1 は3つのわかりやすいモードを分離しています。テキストから動画はプロンプトとアスペクト比を使用します。画像から動画は厳密に1枚のソース画像を受け付け、そのフレーミングは別のアスペクト比フィールドではなくその画像に従います。参照から動画は1〜9枚の参照画像とアスペクト比を受け付けます。3つすべてが 3〜15 秒と 720p または 1080p を公開しています。</p>
+<p>このため、アセットタイプが最も明確な境界線になります。音声、サウンド、モーションの例が生成をガイドする必要がある場合、Seedance に登録された入力があります。ブリーフが静止画像参照のセットで表現される場合、HappyHorse 1.1 が直接的な複数画像契約を提供します。</p>
+<h2>AI Image Video でのクレジット比較</h2>
+<p>これらの数値は現在のプラットフォームクレジットであり、外部のサブスクリプション価格ではありません。レートは変更される可能性があるため、生成前にワークスペースの見積もりを確認してください。</p>
+<p><strong>Seedance 2 は課金対象秒ベースの価格設定を使用しています：</strong></p>
+<ul>
+<li>参照動画なしの 480p：出力秒あたり 29 クレジット。</li>
+<li>参照動画なしの 720p：出力秒あたり 62 クレジット。</li>
+<li>参照動画ありの 480p：課金対象秒あたり 18 クレジット。</li>
+<li>参照動画ありの 720p：課金対象秒あたり 38 クレジット。</li>
+<li>参照動画リクエストの場合、課金対象時間には検証済みの参照動画時間と出力時間が含まれます。</li>
+</ul>
+<p>参照動画なしの 5 秒 480p 生成は、現在のレートで 145 クレジットです。</p>
+<p><strong>HappyHorse 1.1 は出力秒ベースの価格設定を使用しています：</strong></p>
+<ul>
+<li>720p：出力秒あたり 34 クレジット。</li>
+<li>1080p：出力秒あたり 44 クレジット。</li>
+</ul>
+<p>5 秒の HappyHorse 1.1 出力は 720p で 170 クレジット、1080p で 220 クレジットです。同じレートがテキスト、画像、参照の各バリアントに登録されています。これらの計算はプラットフォームの単位を説明するものであり、出力品質やプロジェクトの総コストを予測するものではありません。</p>
+<p>AI Image Video には HappyHorse 1.0 のバリアントも掲載されています。その 720p と 1080p のレートは 1.1 と異なり、<a href="/studio?mode=video">Video to Video</a> に独立した動画編集オペレーションがあります。HappyHorse 1.1 生成の見積もりとして HappyHorse 1.0 の編集価格を使用しないでください。</p>
+<h2>Seedance 2 を選ぶべき人は？</h2>
+<p>以下の場合、Seedance 2 がより適切な編集上の選択です：</p>
+<ul>
+<li>参照動画でモーションやタイミングを伝える必要がある。</li>
+<li>参照音声が生成ブリーフに含まれる。</li>
+<li>提供された最終フレームで終了構成を制約する必要がある。</li>
+<li>480p が初期の低解像度イテレーションに有用である。</li>
+<li>Adaptive フレーミングまたは Seedance 固有の比率が必要である。</li>
+</ul>
+<p>参照動画は課金対象時間の計算を変更するため、承認前に検証済みの入力時間を出力時間と解像度とともに記録してください。</p>
+<h2>HappyHorse 1.1 を選ぶべき人は？</h2>
+<p>以下の場合、HappyHorse 1.1 がより適切な編集上の選択です：</p>
+<ul>
+<li>他の参照メディアなしで1枚のソース静止画をアニメーション化したい。</li>
+<li>複数の静止画像で被写体やビジュアルディレクションを定義したい。</li>
+<li>1080p のプラットフォームオプションが必要である。</li>
+<li>3 秒の最小長が短いインサートにより適している。</li>
+<li>4:5、5:4、または 9:21 の納品がブリーフの一部である。</li>
+</ul>
+<p>画像から動画と参照から動画は区別してください。1枚のソース画像は画像モードに属します。1〜9枚の参照画像のセットは参照モードに属します。利用可能なファイル数だけでなく、画像が何をするためのものかに基づいてモードを選択してください。</p>
+<h2>2段階の同一入力評価プラン</h2>
+<p>まず、共有ワークフローを比較します：</p>
+<ol>
+<li>5 秒、720p、16:9、テキストから動画を選択します。</li>
+<li>同じプロンプトを使用します。このベースラインでは Seedance のウェブ検索、参照、音声固有の指示を追加しないでください。</li>
+<li>同数の候補を生成し、各リクエストに表示されるクレジット見積もりを書き留めます。</li>
+<li>プロンプト遵守、被写体のアイデンティティ、モーションの完了、フレーミング、カメラ指示、不要なオブジェクト、使用可能な最初／最後の瞬間を採点します。</li>
+<li>同じ1枚のソース画像とモーションプロンプトで <a href="/studio?mode=video">Image to Video</a> を繰り返します。</li>
+</ol>
+<p>ベースラインの例：「5 秒の 16:9 ワンカットショット。淡いブルーの棚の上の陶器のキツネの置物。カメラが左にスライドする中、置物が窓の方にわずかに頭を向ける。柔らかな日光、安定した棚と背景、人物なし、テキストなし、追加のオブジェクトなし。」</p>
+<p>次に、入力が同一であるふりをせずに参照の有用性を比較します：</p>
+<ul>
+<li>HappyHorse 1.1 では、意図的に選択した静止参照のセットを提供し、各画像が貢献する特性を定義します。</li>
+<li>Seedance 2 では、インターフェースが許可する範囲で同じ静止参照を使用し、その後、成果物が必要とする場合にのみ独立した動画参照または音声参照テストを作成します。</li>
+<li>各色の一貫性、衣装の一貫性、モーションパス、終了フレームなどの書面化された要件に照らして各テストを判断します。異なる要件を1つの「品質」スコアにまとめないでください。</li>
+</ul>
+<h2>制限事項</h2>
+<ul>
+<li>この記事では出力のライブベンチマークは行われておらず、生成速度や品質ランキングも主張されていません。</li>
+<li>この比較は AI Image Video が公開するコントロールをカバーするものであり、他の場所でのすべてのプロバイダー機能を含まない可能性があります。</li>
+<li>参照動画付きの Seedance は、検証済みの入力時間と出力時間を課金します。</li>
+<li>HappyHorse 1.1 の画像から動画は1枚のソース画像を受け取ります。その参照モードは異なるオペレーションです。</li>
+<li>HappyHorse 1.0 と 1.1 は、異なるレートとオペレーションを持つ独立した登録モデルファミリーです。</li>
+<li>クリエイターは、参照画像、動画、音声、ボイス、肖像を使用する許可を持っている必要があります。</li>
+</ul>
+<h2>関連する比較</h2>
+<ul>
+<li><a href="/blog/seedance-2-vs-kling-3-comparison-2026">Seedance 2 vs Kling 3：混合参照と単一開始画像ワークフロー</a></li>
+<li><a href="/blog/seedance-2-vs-veo-3-1-comparison-2026">Seedance 2 vs Veo 3.1：柔軟な長さと固定生成バリアント</a></li>
+<li><a href="/blog/seedance-2-vs-wan-2-7-comparison-2026">Seedance 2 vs Wan 2.7：参照パッケージと編集ワークフロー</a></li>
+<li><a href="/blog/seedance-2-vs-sora-2-ai-video-generator-comparison">Seedance 2 vs Sora 2</a></li>
+</ul>
+<h2>よくある質問</h2>
+<h3>キャラクターの一貫性において HappyHorse は Seedance 2 より優れていますか？</h3>
+<p>この記事にはその品質主張に対する管理された証拠はありません。HappyHorse 1.1 は最大9枚の参照画像を受け付け、Seedance 2 は画像、動画、音声の参照を受け付けます。関連する入力モードを明示的な一貫性基準に照らしてテストしてください。</p>
+<h3>両方とも 15 秒の出力に対応していますか？</h3>
+<p>はい。Seedance 2 は現在 4〜15 秒をサポートし、HappyHorse 1.1 は 3〜15 秒をサポートしています。</p>
+<h3>1080p に対応しているのはどちらですか？</h3>
+<p>HappyHorse 1.1 は 720p と 1080p を公開しています。サイト上の現在の Seedance 2 バリアントは 480p と 720p を公開しています。</p>
+<h3>HappyHorse 1.1 は参照音声を使用できますか？</h3>
+<p>現在のプラットフォームレジストリでは、HappyHorse 1.1 に参照音声は記載されていません。Seedance 2 は参照音声入力と音声生成を明示的に記載しています。</p>
+<h3>共有ワークフローはどこで試せますか？</h3>
+<p>プロンプトのみのベースラインには <a href="/studio?mode=video">Text to Video</a> を、1枚の画像のベースラインには <a href="/studio?mode=video">Image to Video</a> を使用してください。送信前に選択したモデルバージョン、長さ、解像度、クレジット見積もりを確認してください。</p></div></article></div>
+<footer><a href="/playbooks">テンプレートを見る</a><a class="start" href="/studio?mode=video">スタジオを開く →</a></footer></main></body></html>

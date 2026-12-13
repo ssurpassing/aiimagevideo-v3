@@ -1,44 +1,16 @@
 import type { NextConfig } from 'next';
+import guides from './src/lib/seo/guide-paths.json';
 
-const LEGACY_ORIGIN = (process.env.LEGACY_ORIGIN || '').replace(/\/+$/, '');
-
-// Legacy Google-indexed routes preserved under Scheme B via transparent rewrites
-// to legacy.aiimagevideo.io so zero indexed URLs 404 while old tool links stay
-// completely hidden from the new navigation and UI.
-const LEGACY_SEO_PREFIXES = [
-  '/models',
-  '/blog',
-  '/explore',
-  '/generated',
-  '/ai-image-generator',
-  '/ai-video-generator',
-  '/image-to-video-generator',
-  '/ai-product-image-generator',
-  '/ai-product-video-generator',
-  '/product-image-to-video',
-  '/ai-ad-video-generator',
-  '/gpt-4o-image-generator',
-  '/grok-ai-generator',
-  '/image-to-video-ai',
-  '/text-to-video-ai',
-  '/veo-3-video-generator',
-  '/sora-2-video-generator',
-  '/text-to-image',
-  '/image-to-image',
-  '/image-to-video',
-  '/text-to-video',
-  '/video-to-video',
-  '/motion-control',
-  '/video-upscale',
-  '/ai-avatar',
-  '/create-with-agent',
-  '/zh',
-  '/ja',
-  '/ko',
-  '/de',
-  '/es',
-  '/fr',
-];
+// Restrict rewrites to exported pages. Group sibling slugs so other requests
+// don't have to walk a separate routing rule for every translated article.
+const groups = new Map<string, string[]>();
+for (const path of guides) {
+  const slash = path.lastIndexOf('/');
+  const parent = path.slice(0, slash);
+  const slugs = groups.get(parent) ?? [];
+  slugs.push(path.slice(slash + 1));
+  groups.set(parent, slugs);
+}
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -53,23 +25,25 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'pbs.twimg.com' },
     ],
   },
+  async redirects() {
+    return [
+      { source: '/:lang(zh|ja|ko|fr|de|es)', destination: '/', permanent: true },
+      { source: '/:lang(zh|ja|ko|fr|de|es)/pricing', destination: '/pricing', permanent: true },
+      { source: '/guide-pages/:path*.html', destination: '/:path*', permanent: true },
+      { source: '/ai-image', destination: '/studio', permanent: true },
+      { source: '/my-creations', destination: '/assets', permanent: true },
+    ];
+  },
   async rewrites() {
-    if (!LEGACY_ORIGIN || LEGACY_ORIGIN === process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '')) {
-      return [];
-    }
+    // afterFiles resolves V3 static pages first and legacy guides before
+    // Next's dynamic /models/[slug] route. No remote fallback or old API.
     return {
       beforeFiles: [],
-      afterFiles: [],
-      fallback: LEGACY_SEO_PREFIXES.flatMap((prefix) => [
-        {
-          source: prefix,
-          destination: `${LEGACY_ORIGIN}${prefix}`,
-        },
-        {
-          source: `${prefix}/:path*`,
-          destination: `${LEGACY_ORIGIN}${prefix}/:path*`,
-        },
-      ]),
+      afterFiles: Array.from(groups, ([parent, slugs]) => ({
+        source: parent + '/:slug(' + slugs.join('|') + ')',
+        destination: '/guide-pages' + parent + '/:slug.html',
+      })),
+      fallback: [],
     };
   },
 };

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seedance 2 vs Wan 2.7 비교 (2026): 생성과 편집 워크플로 가이드</title><meta name="description" content="AI Image Video에서 Seedance 2와 Wan 2.7의 참조 입력, 생성 제어, 비디오 편집, 해상도, 크레딧 단위, 동일 브리프 테스트 계획을 비교합니다.">
+<link rel="canonical" href="https://aiimagevideo.io/ko/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="en" href="https://aiimagevideo.io/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="zh" href="https://aiimagevideo.io/zh/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="ja" href="https://aiimagevideo.io/ja/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="ko" href="https://aiimagevideo.io/ko/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="fr" href="https://aiimagevideo.io/fr/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="de" href="https://aiimagevideo.io/de/blog/seedance-2-vs-wan-2-7-comparison-2026"><link rel="alternate" hreflang="es" href="https://aiimagevideo.io/es/blog/seedance-2-vs-wan-2-7-comparison-2026">
+<meta property="og:title" content="Seedance 2 vs Wan 2.7 비교 (2026): 생성과 편집 워크플로 가이드"><meta property="og:description" content="AI Image Video에서 Seedance 2와 Wan 2.7의 참조 입력, 생성 제어, 비디오 편집, 해상도, 크레딧 단위, 동일 브리프 테스트 계획을 비교합니다."><meta property="og:url" content="https://aiimagevideo.io/ko/blog/seedance-2-vs-wan-2-7-comparison-2026">
+<link rel="stylesheet" href="/guides.css"></head>
+<body><header><div><a class="brand" href="/">AIImageVideo</a><nav><a href="/ko/blog">Blog</a><a href="/pricing">요금</a></nav><a class="start" href="/studio?mode=video">스튜디오 열기 →</a></div></header>
+<main><div class="hero"><h1>Seedance 2 vs Wan 2.7 비교 (2026): 생성과 편집 워크플로 가이드</h1><p class="notice">이전 버전의 가이드입니다. 현재 모델 및 요금은 스튜디오에서 확인하세요. <a href="/pricing">요금</a></p><a class="start" href="/studio?mode=video">스튜디오 열기 →</a></div>
+<div class="copy"><article><div><p><strong>요약 답변:</strong> 크리에이티브 계획에 여러 종류의 참조 미디어, 첫 프레임과 마지막 프레임 제어, 또는 최대 7가지 화면 비율 모드에서의 4–15초 생성이 필요하다면 <strong>Seedance 2</strong>를 선택하세요. 네거티브 프롬프트, 프롬프트 확장, 1080p 출력, 또는 연결된 레퍼런스-투-비디오/비디오 편집 단계가 중요하다면 <strong>Wan 2.7</strong>을 선택하세요. 이는 현재 AI Image Video 제어 항목에서 도출한 편집상의 워크플로 권장 사항이며, 품질 순위나 실사용 테스트 보고가 아닙니다.</p>
+<p>공유 생성 비교는 <a href="/studio?mode=video">텍스트-투-비디오</a> 또는 <a href="/studio?mode=video">이미지-투-비디오</a>에서 시작하세요. <a href="/studio?mode=video">비디오-투-비디오</a>는 실제 작업이 기준선 클립 생성이 아니라 변환이나 편집인 경우에만 사용하세요.</p>
+<h2>Seedance 2 vs Wan 2.7 한눈에 보기</h2>
+<table><thead><tr><th>결정 요소</th><th>Seedance 2</th><th>Wan 2.7</th></tr></thead><tbody><tr><td>핵심 생성 워크플로</td><td>텍스트, 이미지, 레퍼런스-투-비디오</td><td>텍스트-투-비디오, 이미지-투-비디오</td></tr><tr><td>추가 플랫폼 워크플로</td><td>참조 패키지에 이미지, 동영상, 오디오 포함 가능</td><td>별도의 레퍼런스-투-비디오 및 비디오 편집 도구 사용 가능</td></tr><tr><td>생성 길이</td><td>4–15초</td><td>생성 작업 공간에서 2–15초</td></tr><tr><td>현재 해상도 선택지</td><td>480p, 720p</td><td>720p, 1080p</td></tr><tr><td>화면 비율</td><td>1:1, 4:3, 3:4, 16:9, 9:16, 21:9, Adaptive</td><td>16:9, 9:16, 1:1, 4:3, 3:4</td></tr><tr><td>주요 제어 항목</td><td>첫/마지막 프레임, 참조 이미지/동영상/오디오, 오디오 생성, 웹 검색</td><td>첫/마지막 프레임, 오디오 입력, 네거티브 프롬프트, 프롬프트 확장, 워터마크 제어</td></tr><tr><td>현재 크레딧 단위</td><td>과금 초당</td><td>생성은 출력 초당. 참조/편집 도구는 과금 초당</td></tr><tr><td>적합한 워크플로 (편집 판단)</td><td>참조가 풍부한 생성과 종단 프레이밍</td><td>프롬프트 다듬기와 생성-편집 파이프라인</td></tr></tbody></table>
+<h2>샷을 제어하는 두 가지 방식</h2>
+<p>Seedance 2는 제어를 입력 패키지에 집중합니다. 프롬프트를 첫 프레임, 첫 프레임과 마지막 프레임, 또는 참조 이미지·참조 동영상·참조 오디오와 결합할 수 있습니다. 현재 통합은 프레임 기반 분기와 참조 미디어 분기를 분리해 유지하므로, 첫/마지막 프레임을 참조 미디어와 함께 사용할 수 없습니다. 4초부터 15초까지 480p와 720p 출력을 노출합니다.</p>
+<p>Wan 2.7은 제어를 텍스트와 후속 워크플로에 더 집중합니다. 생성 통합에는 첫/마지막 프레임, 네거티브 프롬프트, 자동 프롬프트 확장, 워터마크 제어, 선택적 오디오 입력이 나열되어 있습니다. 720p와 1080p를 노출하며 생성 작업 공간에서 2–15초 출력을 허용합니다.</p>
+<p>Wan에는 전용 레퍼런스-투-비디오 및 비디오 편집 계약도 있습니다. 이 도구들은 현재 720p 또는 1080p에서 2–10초 작업을 받습니다. 레퍼런스-투-비디오는 이미지와 동영상에 걸쳐 최대 5개의 참조 미디어 항목과 선택적 첫 프레임, 참조 음성을 사용할 수 있습니다. 비디오 편집은 소스 동영상을 받으며 참조 이미지를 사용할 수 있습니다. 이들은 별도의 작업이므로, 이 입력이나 길이 규칙이 일반 텍스트-투-비디오 생성에 적용된다고 가정하지 마세요.</p>
+<h2>AI Image Video 크레딧 비교</h2>
+<p>아래 숫자는 플랫폼 크레딧이며 제공자 가격이 아닙니다. 변경될 수 있으므로 제출 전에 작업 공간의 실시간 견적을 확인하세요.</p>
+<p><strong>Seedance 2는 과금 초당 과금입니다:</strong></p>
+<ul>
+<li>참조 동영상 없는 480p: 출력 초당 29크레딧.</li>
+<li>참조 동영상 없는 720p: 출력 초당 62크레딧.</li>
+<li>참조 동영상 사용 480p: 과금 초당 18크레딧.</li>
+<li>참조 동영상 사용 720p: 과금 초당 38크레딧.</li>
+<li>참조 동영상 사용 시 검증된 참조 입력 시간과 생성된 출력 시간이 모두 과금됩니다.</li>
+</ul>
+<p>참조 동영상 없는 5초 720p 출력은 현재 요율표 기준 310크레딧입니다.</p>
+<p><strong>Wan 2.7 생성은 출력 초당 과금입니다:</strong></p>
+<ul>
+<li>720p: 출력 초당 24크레딧.</li>
+<li>1080p: 출력 초당 36크레딧.</li>
+</ul>
+<p>따라서 5초 생성은 720p에서 120크레딧, 1080p에서 180크레딧입니다. Wan 2.7 레퍼런스-투-비디오와 비디오 편집은 동일한 현재 해상도 요율을 사용하지만 과금 초당으로 청구되며, 소스 길이 규칙이 편집 요금에 영향을 줄 수 있습니다. 생성, 참조, 편집 견적을 서로 다른 항목으로 취급하세요.</p>
+<h2>Seedance 2를 선택해야 하는 경우</h2>
+<p>다음에 해당하면 Seedance 2가 더 적합한 편집상의 선택입니다:</p>
+<ul>
+<li>참조 동영상이나 참조 오디오가 초기 생성 브리프에 포함되는 경우.</li>
+<li>오프닝과 엔딩 구도에 별도로 제공된 프레임이 필요한 경우.</li>
+<li>Adaptive, 21:9 또는 다른 Seedance 전용 비율이 필요한 경우.</li>
+<li>팀이 나중의 편집 단계 대신 하나의 참조 중심 생성 단계를 원하는 경우.</li>
+<li>크레딧 승인을 위해 참조 동영상 길이를 검증할 수 있는 경우.</li>
+</ul>
+<p>Seedance의 넓은 입력 계약이 모든 작업에 모든 에셋이 필요하다는 뜻은 아닙니다. 작업이 프레임 중심인지 참조 중심인지 결정한 다음, 그 분기를 뒷받침하는 증거만 업로드하세요.</p>
+<h2>Wan 2.7을 선택해야 하는 경우</h2>
+<p>다음에 해당하면 Wan 2.7이 더 적합한 편집상의 선택입니다:</p>
+<ul>
+<li>제외 사항을 설명하는 데 네거티브 프롬프트가 중요한 경우.</li>
+<li>프롬프트 확장을 명시적 스위치로 테스트하려는 경우.</li>
+<li>현재 작업 공간에서 1080p가 필요한 경우.</li>
+<li>계획된 프로세스에 별도의 레퍼런스-투-비디오 또는 비디오 편집 패스가 포함되는 경우.</li>
+<li>소스 동영상의 원본 오디오를 편집 워크플로를 통해 처리해야 하는 경우.</li>
+</ul>
+<p>편집의 경우 <a href="/studio?mode=video">비디오-투-비디오</a>에서 시작하고 소스 길이, 요청된 길이 동작, 해상도, 오디오 설정, 표시된 견적을 기록하세요. 편집 결과를 새로운 텍스트-투-비디오 결과와 같은 작업인 것처럼 비교해서는 안 됩니다.</p>
+<h2>통제된 두 번째 라운드를 포함한 동일 브리프 평가</h2>
+<p>첫 번째 라운드는 공유된 생성 기능만 테스트해야 합니다:</p>
+<ol>
+<li><a href="/studio?mode=video">텍스트-투-비디오</a>에서 5초, 720p, 16:9를 선택합니다.</li>
+<li>Wan 프롬프트 확장을 끄고 네거티브 프롬프트는 비워 두며, Seedance 웹 검색은 끈 상태를 유지합니다.</li>
+<li>동일한 프롬프트를 사용하고 오디오 선택을 일치시킵니다. 오디오 입력 비교가 필요하다면 별도 라운드로 실행합니다.</li>
+<li>같은 수의 후보를 생성하고 각 요청 전에 표시된 크레딧을 기록합니다.</li>
+<li>필수 피사체 속성, 동작 완성도, 구도, 카메라 지시, 배경 제외, 시작/끝 활용도, 오디오 관련성을 채점합니다.</li>
+<li>동일한 시작 스틸과 움직임 지시로 <a href="/studio?mode=video">이미지-투-비디오</a>에서 반복합니다.</li>
+</ol>
+<p>프롬프트 예시: &quot;어두운 나무 벤치 위에 접힌 노란 우비 한 벌을 담은 5초 16:9 스튜디오 샷. 한쪽 소매가 가벼운 바람에 들리는 동안 카메라가 천천히 다가가고, 부드러운 흐린 창가 빛, 하나의 연속 샷, 사람, 로고, 라벨, 화면 텍스트 없음.&quot;</p>
+<p>두 번째 라운드에서는 선택의 근거가 되는 기능을 테스트하세요. Seedance에는 필요한 참조 동영상이나 오디오 파일을 추가하고, Wan에는 정확한 네거티브 프롬프트를 추가하고 프롬프트 확장을 전환하세요. 생성당 하나의 변수만 바꾸세요. 결과물이 편집이라면 기준선 소스를 하나 생성하거나 제공한 다음, 다른 소스 클립이 아니라 작성된 변환 기준에 따라 Wan 비디오 편집을 평가하세요.</p>
+<h2>고려할 제한 사항</h2>
+<ul>
+<li>이 페이지는 현재 제품 기능과 크레딧 규칙을 문서화하며, 실시간 벤치마크 결과, 측정된 속도 또는 우수한 시각 품질을 주장하지 않습니다.</li>
+<li>Wan 생성과 Wan 참조/편집 도구는 최대 길이와 과금 방식이 다릅니다.</li>
+<li>Seedance의 참조 동영상 요율은 출력뿐 아니라 과금 입력 시간과 출력 시간에 적용됩니다.</li>
+<li>네거티브 프롬프트나 추가 참조는 제어 수단일 뿐이며 모든 원치 않는 요소가 사라진다는 보장이 아닙니다.</li>
+<li>생성 결과는 달라집니다. 프로젝트 결정에는 여러 개의 통제된 후보를 사용하되, 그 표본을 전체 모델 순위로 바꾸지 마세요.</li>
+<li>입력으로 사용하는 모든 이미지, 동영상, 음성 또는 초상에 대한 권리와 동의를 확인하세요.</li>
+</ul>
+<h2>관련 비교</h2>
+<ul>
+<li><a href="/blog/seedance-2-vs-kling-3-comparison-2026">Seedance 2 vs Kling 3: 참조 입력과 모드 선택</a></li>
+<li><a href="/blog/seedance-2-vs-veo-3-1-comparison-2026">Seedance 2 vs Veo 3.1: 유연한 길이 대 고정 변형</a></li>
+<li><a href="/blog/seedance-2-vs-happyhorse-comparison-2026">Seedance 2 vs HappyHorse: 혼합 미디어 대 이미지 참조 계획</a></li>
+<li><a href="/blog/seedance-2-vs-sora-2-ai-video-generator-comparison">Seedance 2 vs Sora 2</a></li>
+</ul>
+<h2>자주 묻는 질문</h2>
+<h3>Wan 2.7이 Seedance 2보다 저렴한가요?</h3>
+<p>일부 동등한 플랫폼 설정에서는 계산상 더 낮은 Wan 견적이 나올 수 있지만, 과금 단위와 지원 워크플로가 다릅니다. Seedance 참조 동영상 작업은 입력 시간과 출력 과금 시간을 모두 포함합니다. 하나의 요율을 보편적인 가격 비교로 취급하는 대신 정확한 작업과 표시된 견적을 확인하세요.</p>
+<h3>두 모델 모두 이미지-투-비디오를 지원하나요?</h3>
+<p>예. 두 모델 모두 이미지-투-비디오 작업 공간에서 사용할 수 있습니다. 둘 다 첫 프레임 제어를 노출하며, 추가 참조 및 프롬프트 제어는 다릅니다.</p>
+<h3>1080p를 지원하는 모델은 무엇인가요?</h3>
+<p>Wan 2.7은 현재 720p와 1080p를 노출합니다. 현재 사이트의 Seedance 2 변형은 480p와 720p를 노출합니다.</p>
+<h3>Wan 2.7이 기존 동영상을 편집할 수 있나요?</h3>
+<p>예. 별도의 Wan 2.7 비디오 편집 모델을 비디오-투-비디오 워크플로에서 사용할 수 있습니다. 이는 Wan 텍스트-투-비디오나 이미지-투-비디오와 같은 작업이 아닙니다.</p>
+<h3>어디서 시작해야 하나요?</h3>
+<p>깨끗한 프롬프트 기준선에는 <a href="/studio?mode=video">텍스트-투-비디오</a>를, 동일한 시작 프레임 테스트에는 <a href="/studio?mode=video">이미지-투-비디오</a>를, 편집이 실제 요구 사항의 일부인 경우에만 <a href="/studio?mode=video">비디오-투-비디오</a>를 사용하세요.</p></div></article></div>
+<footer><a href="/playbooks">템플릿 보기</a><a class="start" href="/studio?mode=video">스튜디오 열기 →</a></footer></main></body></html>

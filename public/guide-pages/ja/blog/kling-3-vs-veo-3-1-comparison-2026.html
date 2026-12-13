@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kling 3 vs Veo 3.1 比較（2026年版）モード・解像度・クレジットの違い</title><meta name="description" content="AI Image Video 上の Kling 3.0 と Veo 3.1 を、長さ、解像度、サウンドコントロール、フレーム入力、秒あたりと生成あたりのクレジット、ワークフロー適合性の観点から日本語で比較する実用記事です。">
+<link rel="canonical" href="https://aiimagevideo.io/ja/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="en" href="https://aiimagevideo.io/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="zh" href="https://aiimagevideo.io/zh/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="ja" href="https://aiimagevideo.io/ja/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="ko" href="https://aiimagevideo.io/ko/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="fr" href="https://aiimagevideo.io/fr/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="de" href="https://aiimagevideo.io/de/blog/kling-3-vs-veo-3-1-comparison-2026"><link rel="alternate" hreflang="es" href="https://aiimagevideo.io/es/blog/kling-3-vs-veo-3-1-comparison-2026">
+<meta property="og:title" content="Kling 3 vs Veo 3.1 比較（2026年版）モード・解像度・クレジットの違い"><meta property="og:description" content="AI Image Video 上の Kling 3.0 と Veo 3.1 を、長さ、解像度、サウンドコントロール、フレーム入力、秒あたりと生成あたりのクレジット、ワークフロー適合性の観点から日本語で比較する実用記事です。"><meta property="og:url" content="https://aiimagevideo.io/ja/blog/kling-3-vs-veo-3-1-comparison-2026">
+<link rel="stylesheet" href="/guides.css"></head>
+<body><header><div><a class="brand" href="/">AIImageVideo</a><nav><a href="/ja/blog">Blog</a><a href="/pricing">料金</a></nav><a class="start" href="/studio?mode=video">スタジオを開く →</a></div></header>
+<main><div class="hero"><h1>Kling 3 vs Veo 3.1 比較（2026年版）モード・解像度・クレジットの違い</h1><p class="notice">旧版のガイドです。現在のモデルと料金はスタジオでご確認ください。 <a href="/pricing">料金</a></p><a class="start" href="/studio?mode=video">スタジオを開く →</a></div>
+<div class="copy"><article><div><p><strong>結論（短答）：</strong> 明確な 720p Standard または 1080p Pro の選択とオプションのサウンドを備えた、3〜15 秒のシングルショットワークフローが必要な場合は <strong>Kling 3.0</strong> を選んでください。定義された 8 秒 4K Fast または quality バリアントと生成あたりの固定クレジットコストがショットに合う場合は <strong>Veo 3.1</strong> を選んでください。Veo 3.1 Lite は、4 秒、6 秒、8 秒の出力が好まれる場合の 720p／1080p／4K の代替です。これらは現在の製品構成に基づく編集上のワークフロー推奨であり、視覚品質や速度のランキングではありません。</p>
+<p>両モデルとも <a href="/studio?mode=video">Text to Video ワークスペース</a> と <a href="/studio?mode=video">Image to Video ワークスペース</a> で比較できます。有用なコスト比較にはモデル名だけでは不十分です：生成前に Kling のモードとサウンド、または正確な Veo バリアントを記録してください。</p>
+<h2>Kling 3 vs Veo 3.1：一覧比較</h2>
+<table><thead><tr><th>判断基準</th><th>Kling 3.0</th><th>プラットフォーム上の Veo 3.1 ファミリー</th></tr></thead><tbody><tr><td>現在の生成ワークフロー</td><td>テキストから動画、画像から動画</td><td>テキストから動画、画像から動画。Lite には参照ルートを含む</td></tr><tr><td>長さ</td><td>3〜15秒</td><td>メインの Fast／quality：8 秒。Lite：4、6、または 8 秒</td></tr><tr><td>解像度</td><td>Standard 720p、Pro 1080p</td><td>Fast／quality の Veo 3.1 は 4K。Lite は 720p、1080p、4K</td></tr><tr><td>画像ガイダンス</td><td>1枚の開始画像</td><td>画像バリアントでは最初とオプションの最後のフレーム</td></tr><tr><td>音声</td><td>別レートのオプションサウンド</td><td>現在のバリアントに音声生成が登録されている</td></tr><tr><td>テキストから動画の比率</td><td>16:9、9:16、1:1</td><td>16:9、9:16、対応箇所では Auto</td></tr><tr><td>その他の現在のコントロール</td><td>明示的な Standard／Pro モード。安定版ワークフローはシングルショット</td><td>プロンプト翻訳と透かしフィールド</td></tr><tr><td>現在のクレジット単位</td><td>出力秒あたり</td><td>生成あたり</td></tr><tr><td>最適なワークフロー（編集上の推奨）</td><td>モードとサウンド選択を伴う可変長</td><td>固定出力パッケージと最初／最後のフレーム計画</td></tr></tbody></table>
+<h2>可変ショット長とパッケージ化された出力</h2>
+<p>Kling 3.0 では、クリエイターは 3 秒から 15 秒までの整数の長さを設定できます。Standard は 720p として、Pro は 1080p として公開されています。サウンドは直接的なスイッチであり、クレジットレートを変更します。テキストから動画は横長、縦長、正方形をサポートしています。画像から動画は1枚の開始画像を受け付け、通常その画像からフレーミングを取得します。現在の安定版統合は、意図的にマルチショット作成を利用不可にしています。</p>
+<p>主要な Veo 3.1 Fast と quality のバリアントは 8 秒と 4K に固定されており、テキストと画像のオペレーションが分かれています。画像から動画は最初と最後のフレームをサポートしており、ショットが提供された構成に到達する必要がある場合に関連します。プロンプト翻訳と透かしフィールドも公開されています。Veo 3.1 Lite はメニューを 4 秒、6 秒、8 秒と 720p、1080p、4K に広げています。レジストリ内の独立した 720p Fast と quality のエントリは Veo 3 とラベル付けされており、Veo 3.1 ではなく、この比較の対象外です。</p>
+<p>したがって、計画上のトレードオフは具体的です。Kling は必要なショットの長さとモードから始まります。Veo は定義されたバリアントから始まります。どちらの構造も納品仕様に合わない場合、プロンプトを変更してもワークフローの不一致は解決しません。</p>
+<h2>AI Image Video でのクレジット比較</h2>
+<p>これらは現在のプラットフォームクレジットの事実であり、外部のプロバイダーや競合の価格ではありません。レートは変更される可能性があるため、各リクエストの前に表示されるライブの見積もりを確認してください。</p>
+<p><strong>Kling 3.0 は出力秒あたりの価格設定です：</strong></p>
+<ul>
+<li>Standard サウンドなし：秒あたり 25 クレジット。</li>
+<li>Standard サウンドあり：秒あたり 35 クレジット。</li>
+<li>Pro サウンドなし：秒あたり 30 クレジット。</li>
+<li>Pro サウンドあり：秒あたり 50 クレジット。</li>
+</ul>
+<p>8 秒の Standard 出力はサウンドなしで 200 クレジット、サウンドありで 280 クレジットです。8 秒の Pro 出力はサウンドなしで 240 クレジット、サウンドありで 400 クレジットです。</p>
+<p><strong>Veo 3.1 は生成あたりの価格設定です：</strong></p>
+<table><thead><tr><th>現在のバリアント</th><th>出力仕様</th><th>生成あたりのクレジット</th></tr></thead><tbody><tr><td>Veo 3.1 Fast テキストから動画</td><td>8 秒、4K</td><td>270</td></tr><tr><td>Veo 3.1 quality テキストから動画</td><td>8 秒、4K</td><td>570</td></tr><tr><td>Veo 3.1 Fast 画像から動画</td><td>8 秒、4K</td><td>270</td></tr><tr><td>Veo 3.1 quality 画像から動画</td><td>8 秒、4K</td><td>555</td></tr><tr><td>Veo 3.1 Lite</td><td>720p / 1080p / 4K</td><td>23 / 34 / 113</td></tr></tbody></table>
+<p>Veo 3.1 Lite のレートも、Lite が3つの長さを受け付けるにもかかわらず、生成あたりです。Veo の生成あたりの数字に秒数を掛けないでください。また、Kling の秒あたりレートを生成料金の全額として扱わないでください。</p>
+<p>これらの数字は予算構造に役立ちますが、クレジットだけでは価値は確立されません。使用可能な出力率には、ここでは主張されていない管理されたプロジェクトの証拠が必要です。</p>
+<h2>Kling 3.0 を選ぶべき人は？</h2>
+<p>以下の場合、Kling 3.0 がより適切な編集上の選択です：</p>
+<ul>
+<li>ショットが 3 秒、5 秒、11 秒、15 秒、またはその範囲内の別の整数の長さである必要がある。</li>
+<li>720p Standard と 1080p Pro がレビューと納品ステージにきれいに対応する。</li>
+<li>生成サウンドに目に見えるオン／オフの予算判断が必要である。</li>
+<li>画像から動画には1枚の開始静止画で十分である。</li>
+<li>望ましい結果が横長、縦長、または正方形のシングルショットである。</li>
+</ul>
+<p>承認の際は、選択したモードとサウンドの状態を長さの横に記載してください。それらの設定のない「Kling 3」は再現可能な予算エントリではありません。</p>
+<h2>Veo 3.1 を選ぶべき人は？</h2>
+<p>以下の場合、Veo 3.1 がより適切な編集上の選択です：</p>
+<ul>
+<li>ショットリストがすでに 8 秒の 4K 出力を要求している、または Veo 3.1 Lite の設定が低解像度ブリーフに一致する。</li>
+<li>生成あたりの固定クレジット額が承認を簡素化する。</li>
+<li>現在の 4K プラットフォームバリアントが必要である。</li>
+<li>開始フレームに加えて提供された終了フレームが必要である。</li>
+<li>プロンプト翻訳または透かしフィールドがセットアップの一部である。</li>
+</ul>
+<p>8 秒が適さない場合は、ファミリーを拒否する前に Veo 3.1 Lite の長さの選択肢を確認してください。Fast、quality、Lite、解像度、オペレーションはそれぞれリクエスト契約を変更するため、テスト記録に残してください。</p>
+<h2>実践的な同一入力比較</h2>
+<p>最もクリーンな共有ベースラインのために：</p>
+<ol>
+<li>Veo 3.1 Lite を選択し、両モデルを 8 秒、720p、16:9、テキストから動画に設定します。</li>
+<li>Kling Standard を使用します。両モデルで音声の状態を合わせます。インターフェースが同等の音声条件を作れない場合は、ビジュアルと音声を別々のラウンドで採点します。</li>
+<li>ベースラインでは Veo のプロンプト翻訳をオフにして、送信されたプロンプトが変更されないようにします。</li>
+<li>同じ数の候補を生成します。正確なモデルラベル、長さ、解像度、サウンド／音声設定、表示されたクレジット見積もりを保存します。</li>
+<li>納品基準のみを採点します：被写体属性、要求されたアクション、フレーミング、カメラ指示、一貫性、不要な追加要素、開始／終了の使用可能性、有効な場合は音声の関連性。</li>
+<li>Veo 3.1 Lite の画像から動画と同じ開始画像を使用して <a href="/studio?mode=video">Image to Video</a> で繰り返します。Kling の現在のワークフローには対応する最後のフレームコントロールがないため、共有ベースラインで Veo に終了フレームを与えないでください。</li>
+</ol>
+<p>プロンプトの例：「8 秒の 16:9 ワンカットショット。静かな温室の内部。3つのテラコッタ鉢の横に小さな白いじょうろが置かれ、カメラがゆっくりと前進。葉が静かに揺れ、拡散した朝の光、人物なし、ラベルなし、テキストなし。」</p>
+<p>次に機能固有のラウンドを実行します。同じプロンプトとサウンド状態で Kling Standard と Pro を比較します。同じオペレーションで 4K の Veo 3.1 Fast と quality を比較し、そのラウンドを 720p Lite ベースラインから分離します。最後のフレームは、不平等なベースラインを有利に見せるためではなく、実際の終点コントロール要件に答えるためにのみ追加してください。</p>
+<h2>制限事項</h2>
+<ul>
+<li>ライブの視覚ベンチマーク、生成時間の測定、品質の最上級表現、ランキングは一切主張されていません。</li>
+<li>プラットフォームのコントロールは、他の場所でプロバイダーを通じて利用可能な機能のサブセットを表している可能性があります。</li>
+<li>Kling の現在の安定版生成パスはシングルショットであり、マルチショット作成は公開されていません。</li>
+<li>Veo のメインバリアントと Veo Lite は長さ、解像度オプション、価格が異なります。正確なエントリを特定してください。</li>
+<li>4K と 1080p のラベルは出力設定を示すものであり、すべての仕上げパイプラインへの適合性を保証するものではありません。</li>
+<li>非決定的な生成は、小規模なプロジェクトテストがそのプロジェクトに情報を提供するものであり、普遍的な評決ではないことを意味します。</li>
+</ul>
+<p><a href="/studio?mode=video">Video to Video</a> では Veo の拡張オプションも利用できますが、既存の Veo タスクの拡張はこの新規生成比較とは異なるワークフローです。</p>
+<h2>関連する比較</h2>
+<ul>
+<li><a href="/blog/seedance-2-vs-kling-3-comparison-2026">Seedance 2 vs Kling 3：参照主導とシングルショットワークフロー</a></li>
+<li><a href="/blog/seedance-2-vs-veo-3-1-comparison-2026">Seedance 2 vs Veo 3.1：柔軟な参照と固定バリアント</a></li>
+<li><a href="/blog/seedance-2-vs-wan-2-7-comparison-2026">Seedance 2 vs Wan 2.7：生成と編集コントロール</a></li>
+<li><a href="/blog/sora-2-vs-veo-3-comparison">Sora 2 vs Veo 3</a></li>
+</ul>
+<h2>よくある質問</h2>
+<h3>Kling 3 は Veo 3.1 より優れていますか？</h3>
+<p>ここの証拠に裏付けられた普遍的な勝者はいません。Kling 3.0 は可変長、Standard／Pro、明示的なサウンドレートを提供します。Veo 3.1 は固定の生成あたりバリアントと最初／最後のフレーム画像ガイダンスを提供します。納品要件に合うワークフローをテストしてください。</p>
+<h3>AI Image Video で 4K に対応しているモデルはどれですか？</h3>
+<p>現在の Veo 3.1 と Veo 3.1 Lite のバリアントには 4K の選択肢が含まれています。Kling 3.0 は現在 720p Standard と 1080p Pro として公開されています。</p>
+<h3>Kling と Veo のクレジットは同じ方法で計算されますか？</h3>
+<p>いいえ。Kling 3.0 は出力秒あたりで課金され、モードとサウンドがレートに影響します。Veo 3.1 のバリアントは生成あたりの固定クレジット数で課金されます。</p>
+<h3>両方とも開始画像をアニメーション化できますか？</h3>
+<p>はい。両方とも画像から動画で利用可能です。Veo の画像バリアントはオプションの最後のフレームも公開しています。Kling は現在1枚の開始画像を受け付けます。</p>
+<h3>ベースラインはどこで実行できますか？</h3>
+<p>プロンプトのみのラウンドには <a href="/studio?mode=video">Text to Video</a> を、開始画像ラウンドには <a href="/studio?mode=video">Image to Video</a> を使用してください。送信前に正確なモードまたはバリアントと表示されたクレジットを確認してください。</p></div></article></div>
+<footer><a href="/playbooks">テンプレートを見る</a><a class="start" href="/studio?mode=video">スタジオを開く →</a></footer></main></body></html>

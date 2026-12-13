@@ -57,7 +57,8 @@
    - Test a live Stripe test/real checkout for a subscription & a one-time credit pack, confirming `checkout.session.completed` webhook credits arrive cleanly.
    - Test real multi-scene stitching end-to-end in the Studio UI (`取尾帧续拍` → Scene 2 → `✂ 拼接短片`).
 2. **Production Domain Cutover (`aiimagevideo.io`)** — ONLY when user gives explicit go-ahead:
-   - Keep both products online. Set `LEGACY_ORIGIN` to the existing product’s separate upstream URL during the V3 build. Both products use the same public domain. V3 routes take precedence, then the configured legacy path list. Never use the shared public URL as its own upstream.
+   - Serve V3 at the root. Public legacy guides are stored in public/guide-pages and routed by next.config.ts using src/lib/seo/guide-paths.json. No legacy backend is needed for these pages. Preserve the R2 media domain. See scripts/legacy/export.py for pre-cutover regeneration.
+   - Before retiring the old infrastructure, reconcile legacy users, credits, active subscriptions, payment events and ownership of stored assets. Verify access, policies, a restorable backup and rollback. Do not cancel Vercel or Supabase as part of deploying the guides.
    - Update `deploy/Caddyfile` & `deploy/.env` (`NEXT_PUBLIC_APP_URL=https://aiimagevideo.io`), rebuild `aiiv-app` so `robots.ts` & `layout.tsx` automatically switch from `noindex` to `index, follow`!
    - Point Cloudflare DNS `aiimagevideo.io` & `www.aiimagevideo.io` to `43.135.173.129`.
    - Add Google OAuth redirect URI `https://aiimagevideo.io/api/auth/callback/google` (already active for legacy) and confirm Stripe Webhook points to `https://aiimagevideo.io/api/payment/notify/stripe`.
