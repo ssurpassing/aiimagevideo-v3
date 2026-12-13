@@ -26,7 +26,8 @@
 
 - 封面回填了 6 张 GitHub 附件和 3 张经核对的 Pixexid 作品。R2 原文件与来源逐字节一致。浏览器滚动实测 73 张图片和 27 张视频封面全部加载。其余来源仍可能使用外链。本轮临时生成的 4 张示意图已由源图替换，花费约 0.032 美元。
 - [Sitemap](https://aiimagevideo.io/sitemap.xml) 当日有 614 个独立网址。旧站 471 个，新站 143 个（5 个主页面、30 个模型、8 个场景、100 个模板）。新版全部返回 HTTP 200，HTML 未见 noindex。Search Console 当时显示已编入索引 328 页，统计范围为对应站点资源。
-- 待修复：首页、定价、模板列表缺 canonical。模板 Sitemap 查询有 2,000 条上限，部分 lastModified 使用请求时间。需核实 Search Console 中 Sitemap 最近一次读取状态。
+- 待修复：首页、定价、模板列表缺 canonical。模板 Sitemap 查询有 2,000 条上限，部分 lastModified 使用请求时间。
+- 2026-12-13 已在 Search Console 重新提交 https://aiimagevideo.io/sitemap.xml ，Google 确认提交成功。提交后列表仍显示上次读取为 12 月 8 日、发现 420 页，待核对下次读取结果。
 - 现有模板支持后台新建、编辑和发布。通用 SEO 文件批量导入、Agent 自主新建和维护落地页、版本回滚、前端 GA4 全链路埋点及转化归因仍属规划。报表 API 接通也不能证明新站访客事件已发送。
 - 发布验证：`a31137a` 类型检查、29 项测试和 GitHub CI 通过，生产首页 HTTP 200。未因此批次验证所有付费模型和真实扣款。
 
