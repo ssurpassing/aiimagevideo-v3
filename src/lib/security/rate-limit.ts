@@ -1,6 +1,9 @@
 type Bucket = {
   timestamps: number[];
+  expiresAt: number;
 };
+
+const MAX_RATE_BUCKETS = 10_000;
 
 const globalRateLimiter = globalThis as unknown as {
   __v3RateBuckets?: Map<string, Bucket>;
@@ -21,6 +24,7 @@ export type RateLimitResult = {
 
 /**
  * In-memory sliding-window rate limiter designed for persistent Node standalone servers.
+ * Evicts expired buckets using each bucket's window expiry and enforces a hard cap to prevent OOM.
  */
 export function checkRateLimit(
   key: string,
@@ -30,23 +34,36 @@ export function checkRateLimit(
   const now = Date.now();
   const cutoff = now - options.windowMs;
 
-  // Periodic lightweight cleanup to keep memory bounded
-  if (buckets.size > 5000) {
+  // Prune expired entries once map grows beyond 2000 buckets
+  if (buckets.size > 2000) {
     for (const [k, b] of buckets.entries()) {
-      if (b.timestamps.length === 0 || b.timestamps[b.timestamps.length - 1] < now - 86_400_000) {
+      if (b.expiresAt <= now || b.timestamps.length === 0) {
         buckets.delete(k);
+      }
+    }
+    // Hard cap: evict oldest entries (Map preserves insertion order)
+    if (buckets.size >= MAX_RATE_BUCKETS) {
+      let toDelete = buckets.size - Math.floor(MAX_RATE_BUCKETS * 0.8);
+      for (const k of buckets.keys()) {
+        buckets.delete(k);
+        toDelete--;
+        if (toDelete <= 0) break;
       }
     }
   }
 
   let bucket = buckets.get(key);
-  if (!bucket) {
-    bucket = { timestamps: [] };
-    buckets.set(key, bucket);
+  if (bucket) {
+    // Refresh insertion order for approximate LRU behavior
+    buckets.delete(key);
+  } else {
+    bucket = { timestamps: [], expiresAt: now + options.windowMs };
   }
+  buckets.set(key, bucket);
 
   // Prune expired timestamps outside the sliding window
   bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
+  bucket.expiresAt = now + options.windowMs;
 
   if (bucket.timestamps.length >= options.maxRequests) {
     const oldest = bucket.timestamps[0] || now;

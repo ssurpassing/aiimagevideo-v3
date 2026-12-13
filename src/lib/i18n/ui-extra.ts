@@ -1887,9 +1887,12 @@ const opsLabels: Record<string,string[]> = {
   dirSort: ["排序","Sort"],
   dirFind: ["搜索","Search"],
   unavailable: ["Kie 余额读取失败","Kie balance unavailable"],
+  image: ["图片","Image"],
+  video: ["视频","Video"],
 };
 export function opsText(locale: Locale, key: string) {
   if (!Object.hasOwn(opsLabels, key)) return key;
   const labels = opsLabels[key];
-  return labels[{zh:0,en:1,ja:2,ko:3,es:4,fr:5}[locale]] ?? labels[0];
+  const idx = {zh:0,en:1,ja:2,ko:3,es:4,fr:5}[locale];
+  return labels[idx] ?? (locale === 'zh' ? labels[0] : labels[1] ?? labels[0]);
 }

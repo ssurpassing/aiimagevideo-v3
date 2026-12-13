@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
       { source: '/:lang(zh|ja|ko|fr|de|es)', destination: '/', permanent: true },
       { source: '/:lang(zh|ja|ko|fr|de|es)/pricing', destination: '/pricing', permanent: true },
       { source: '/guide-pages/:path*.html', destination: '/:path*', permanent: true },
-      { source: '/ai-image', destination: '/studio', permanent: true },
+      { source: '/ai-image', destination: '/studio?mode=image', permanent: true },
       { source: '/my-creations', destination: '/assets', permanent: true },
     ];
   },

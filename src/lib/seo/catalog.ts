@@ -7,7 +7,7 @@ import {
 } from '@/lib/ai/model-catalog';
 
 export function isStagingHost(baseUrl?: string | null): boolean {
-  const raw = (baseUrl || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').trim();
+  const raw = (baseUrl || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').trim();
   if (!raw) return false;
   try {
     const host = new URL(raw).hostname.toLowerCase();
@@ -219,7 +219,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
   },
   {
     slug: 'ai-commercial-video-ads',
-    verticals: ['ecommerce', '3d-product', 'concept-art'],
+    verticals: ['ecommerce', '3d-product', 'creative-art'],
     mediaType: 'video',
     titleEn: 'AI Commercial Product Video Ad Generator (Veo 3.1 Lite, Kling 4.0, HappyWan)',
     titleZh: 'AI 商业产品广告短片生成（Veo 3.1 Lite / Kling 4.0 / HappyWan）',
@@ -266,7 +266,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
   },
   {
     slug: 'bento-spec-infographics',
-    verticals: ['social-bento', 'ecommerce'],
+    verticals: ['social-media', 'ecommerce'],
     mediaType: 'image',
     titleEn: 'AI Bento Grid & Product Feature Infographic Generator',
     titleZh: 'AI 苹果液态玻璃 Bento 卖点信息图与参数图生成器',
@@ -302,7 +302,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
   },
   {
     slug: 'brand-posters-typography',
-    verticals: ['brand-poster', 'social-bento'],
+    verticals: ['brand-poster', 'social-media'],
     mediaType: 'image',
     titleEn: 'AI Brand Poster, Swiss Grid & Chinese/English Typography Studio',
     titleZh: 'AI 品牌海报、瑞士网格与中英文精准字体设计工作台',
@@ -343,7 +343,7 @@ export const USE_CASE_CATALOG: UseCaseSeoDef[] = [
   },
   {
     slug: 'social-media-reels-covers',
-    verticals: ['social-bento', 'portrait-photo'],
+    verticals: ['social-media', 'portrait-photo'],
     mediaType: 'mixed',
     titleEn: 'TikTok, Reels & Xiaohongshu Viral Cover & Short Video Generator',
     titleZh: '小红书、TikTok、Reels 爆款种草封面与短视频一键制作',

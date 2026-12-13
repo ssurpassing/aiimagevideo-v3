@@ -32,7 +32,7 @@ export async function getAuth() {
       'https://aiimagevideo.io',
       'https://www.aiimagevideo.io',
       'https://v3.aiimagevideo.io',
-      'http://localhost:3005',
+      ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:3005'] : []),
     ]),
   );
 

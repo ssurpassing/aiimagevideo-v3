@@ -1,4 +1,4 @@
-import { fitSeedanceVideo } from '@/lib/media/ffmpeg';
+import { fitSeedanceVideo, withVideoQueue } from '@/lib/media/ffmpeg';
 import { record } from '@/lib/ops/events';
 import { videoExpiry, isExpired } from '@/lib/storage/retention';
 import crypto from 'crypto';
@@ -111,18 +111,22 @@ export function buildKiePayload(
     throw new InvalidMediaParams(def.name + ' prompt must contain 1–' + def.promptLimit + ' characters');
   }
   const images = refs.length ? { image_urls: refs } : {};
-  const frames = {
-    ...(refs[0] && { first_frame_url: refs[0] }),
-    ...(refs[1] && { last_frame_url: refs[1] }),
-  };
   const frameRoles = params.referenceRoles?.filter(r =>
     refs.includes(r.url) && (r.role === 'first_frame' || r.role === 'last_frame')) ?? [];
   const usesFrames = frameRoles.length > 0;
-  const lastOnly = refs.length === 1 && frameRoles[0]?.role === 'last_frame';
+  const explicitFirst = frameRoles.find(r => r.role === 'first_frame')?.url;
+  const explicitLast = frameRoles.find(r => r.role === 'last_frame')?.url;
+  const lastOnly = refs.length === 1 && Boolean(explicitLast) && !explicitFirst;
   if (lastOnly && def.mediaType === 'video' &&
     !['happywan/video', 'minimax-h3/text-to-video', 'kling-4.0/keyframe-to-video'].includes(def.id))
     throw new InvalidMediaParams(def.name + ' requires a first frame before the last frame');
-  const endpoints = lastOnly ? { last_frame_url: refs[0] } : frames;
+  const resolvedFirst = explicitFirst || (explicitLast ? refs.find(u => u !== explicitLast) : refs[0]);
+  const resolvedLast = explicitLast || (refs.length >= 2 ? refs.find(u => u !== resolvedFirst) : undefined);
+  const frames = {
+    ...(resolvedFirst && { first_frame_url: resolvedFirst }),
+    ...(resolvedLast && { last_frame_url: resolvedLast }),
+  };
+  const endpoints = lastOnly ? { last_frame_url: explicitLast } : frames;
   const video = { prompt, duration, resolution, aspect_ratio };
   const art = { prompt, aspect_ratio, output_format: 'png' };
   function input() {
@@ -184,11 +188,20 @@ export function buildKiePayload(
       case 'kling-4.0/keyframe-to-video': {
         if (!refs.length) return video;
         if (refs.length > duration! + 1) throw new InvalidMediaParams('Too many keyframes for this duration');
-        // Explicit last frame is sorted second by submitMediaTask.
-        const hasLast = frameRoles.some(r => r.role === 'last_frame');
-        const middle = hasLast ? refs.slice(2) : refs.slice(1, -1);
-        return { prompt, duration, resolution, ...endpoints,
-          ...(middle.length && { keyframe_urls: middle, last_frame_url: hasLast ? refs[1] : refs.at(-1) }) };
+        const middle = explicitLast
+          ? refs.filter(u => u !== resolvedFirst && u !== explicitLast)
+          : refs.slice(1, -1);
+        const endFrame = explicitLast || (refs.length > 1 ? refs.at(-1) : undefined);
+        return {
+          prompt,
+          duration,
+          resolution,
+          ...endpoints,
+          ...(middle.length && {
+            keyframe_urls: middle,
+            ...(endFrame && { last_frame_url: endFrame }),
+          }),
+        };
       }
       case 'kling-4.0/flash-keyframe-to-video':
         return refs.length ? { prompt, duration, resolution, ...frames } : video;
@@ -234,17 +247,20 @@ export async function submitMediaTask(params: SubmitMediaParams) {
       )
     : [];
 
-  // Order references intelligently for video keyframe models (first_frame -> last_frame -> others)
+  // Order references intelligently for video keyframe models:
+  // If first_frame is present: first_frame -> last_frame -> others.
+  // If first_frame is absent but last_frame + other refs exist: other[0] (as first frame) -> last_frame -> rest.
+  const firstRoleUrls = validRoleRefs.filter((r) => r.role === 'first_frame').map((r) => r.url);
+  const lastRoleUrls = validRoleRefs.filter((r) => r.role === 'last_frame').map((r) => r.url);
+  const otherRoleUrls = validRoleRefs
+    .filter((r) => r.role !== 'first_frame' && r.role !== 'last_frame')
+    .map((r) => r.url);
   const orderedRoleUrls =
-    validRoleRefs.length > 0
-      ? [
-          ...validRoleRefs.filter((r) => r.role === 'first_frame').map((r) => r.url),
-          ...validRoleRefs.filter((r) => r.role === 'last_frame').map((r) => r.url),
-          ...validRoleRefs
-            .filter((r) => r.role !== 'first_frame' && r.role !== 'last_frame')
-            .map((r) => r.url),
-        ]
-      : [];
+    firstRoleUrls.length > 0
+      ? [...firstRoleUrls, ...lastRoleUrls, ...otherRoleUrls]
+      : lastRoleUrls.length > 0 && otherRoleUrls.length > 0
+        ? [otherRoleUrls[0], ...lastRoleUrls, ...otherRoleUrls.slice(1)]
+        : [...lastRoleUrls, ...otherRoleUrls];
 
   const refs = Array.from(
     new Set([
@@ -488,12 +504,18 @@ export async function appendSessionAsset(
   }).where(owner);
 }
 
+class MediaPersistenceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MediaPersistenceError';
+  }
+}
+
 type StoredMedia = { expiresAt?: string; finalUrls: string[] };
 const transfers = new Map<string, Promise<StoredMedia>>();
-let videoQueue = Promise.resolve();
 
-// Coalesce webhook and browser polls. Only buffer one large video at a time
-// on the 900 MB Docker instance.
+// Coalesce webhook and browser polls. Share the global videoQueue so only one large video
+// is buffered/encoded at a time on the 900 MB Docker instance.
 function storeTaskMedia(task: typeof aiTask.$inferSelect, mediaType: MediaType, urls: string[]) {
   const active = transfers.get(task.id);
   if (active) return active;
@@ -510,8 +532,7 @@ function storeTaskMedia(task: typeof aiTask.$inferSelect, mediaType: MediaType, 
     }
     return { expiresAt, finalUrls };
   }
-  const job = mediaType === 'video' ? videoQueue.then(copy) : copy();
-  if (mediaType === 'video') videoQueue = job.then(() => {}, () => {});
+  const job = mediaType === 'video' ? withVideoQueue(copy) : copy();
   const result = job.finally(() => transfers.delete(task.id));
   transfers.set(task.id, result);
   return result;
@@ -560,7 +581,15 @@ async function finalizeMediaTaskFromRecord(params: {
         rawUrls.length > 0));
 
   if (isSuccess && rawUrls.length > 0) {
-    const { expiresAt, finalUrls } = await storeTaskMedia(task, mediaType, rawUrls);
+    let stored: StoredMedia;
+    try {
+      stored = await storeTaskMedia(task, mediaType, rawUrls);
+    } catch (err) {
+      throw new MediaPersistenceError(
+        err instanceof Error ? err.message : 'Failed to persist completed media to R2'
+      );
+    }
+    const { expiresAt, finalUrls } = stored;
 
     const concurrent = await db.transaction(async (db) => {
       // Atomic transition: ONLY the winner (webhook OR poll) finalizes & appends session assets
@@ -747,11 +776,25 @@ export async function pollMediaTask(internalTaskId: string, sessionId?: string) 
 
   // Always make one final upstream check before settling an overdue task.
   const overdue = task.scene === 'v3-studio' && task.provider === 'kie' && taskTimedOut(task);
+  let persistenceTransientError = false;
   const result = await queryProvider(task, mediaType, sessionId).catch(error => {
+    if (error instanceof MediaPersistenceError) {
+      persistenceTransientError = true;
+      return {
+        internalTaskId: task.id,
+        status: 'processing',
+        mediaType,
+        imageUrls: [] as string[],
+        mediaUrls: [] as string[],
+        model: task.model,
+        costCredits: task.costCredits,
+        errorMessage: null,
+      };
+    }
     if (!overdue) throw error;
     return null;
   });
-  if (result && (!overdue || result.status !== 'processing')) return result;
+  if (result && (persistenceTransientError || !overdue || result.status !== 'processing')) return result;
   await failAndRefund(task.id, 'Generation timeout');
   return readFinalResult(task.id);
 }

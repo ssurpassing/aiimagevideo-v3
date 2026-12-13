@@ -27,8 +27,9 @@ export async function readOps(p: URLSearchParams) {
   const range = windowFor(p);
   const begin = new Date(range.start).toISOString(),
     end = new Date(range.end).toISOString();
-  if (mode === 'user' && id) {
-    const [person] = await db.execute(sql`select id,name,email,created_at joined,
+  if (mode === 'user') {
+    if (!id) throw new RangeError('missing user id');
+    const [person] = await db.execute(sql`select id,name,email,created_at at time zone 'UTC' joined,
      greatest((select max(at) from v3_ops_event where actor=u.id and kind in ('active','view','direct','plan','remix','download','frame')),
        (select max(at) from (${loginHistory}) l where user_id=u.id),
        (select max(created_at) at time zone 'UTC' from ai_task where user_id=u.id)) seen,
@@ -43,9 +44,9 @@ export async function readOps(p: URLSearchParams) {
     if (!person) throw new RangeError();
     const timeline = await db.execute(sql`select * from (
      select at,kind,subject from v3_ops_event where actor=${id} and kind in ('view','download','remix','direct','plan','frame')
-     union all select created_at, status, model from ai_task where user_id=${id}
-     union all select created_at,transaction_scene,credits::text from credit where user_id=${id}
-     union all select paid_at,'payment',order_no from "order" where user_id=${id} and status='paid'
+     union all select created_at at time zone 'UTC', status, model from ai_task where user_id=${id}
+     union all select created_at at time zone 'UTC',transaction_scene,credits::text from credit where user_id=${id}
+     union all select coalesce(paid_at, created_at) at time zone 'UTC','payment',order_no from "order" where user_id=${id} and status='paid'
      ) f order by at desc limit 100`);
     const grants =
       await db.execute(sql`select transaction_scene kind, remaining_credits credits,expires_at expires from credit
@@ -64,13 +65,13 @@ export async function readOps(p: URLSearchParams) {
       model = p.get('model') || '';
     const page = Math.min(5000, Math.max(0, Math.floor(Number(p.get('page')) || 0)));
     const tasks =
-      await db.execute(sql`select t.id,t.user_id uid,t.model,t.task_id provider,t.status,t.created_at at,t.cost_credits credits,t.credit_id debit,
+      await db.execute(sql`select t.id,t.user_id uid,t.model,t.task_id provider,t.status,t.created_at at time zone 'UTC' at,t.cost_credits credits,t.credit_id debit,
      u.email, left(regexp_replace(t.error_message,'https?://[^ ]+','[URL]','g'),180) reason,
-     round(extract(epoch from (case when t.status='completed' then t.completed_at when t.status='failed' then t.updated_at else now() end)-t.created_at)) seconds,
+     round(extract(epoch from (case when t.status='completed' then coalesce(t.completed_at, t.updated_at) at time zone 'UTC' when t.status='failed' then t.updated_at at time zone 'UTC' else now() end)-(t.created_at at time zone 'UTC'))) seconds,
      (select max(at) from v3_ops_event where kind='callback' and subject=t.id) callback,
      ${refundReceipt} refunded
      from ai_task t join "user" u on t.user_id=u.id where scene in ('v3-studio','v3-stitch')
-     and t.created_at>=${begin}::timestamptz and t.created_at<${end}::timestamptz
+     and t.created_at at time zone 'UTC'>=${begin}::timestamptz and t.created_at at time zone 'UTC'<${end}::timestamptz
      and (${internal} or t.user_id not in (${excluded}))
      and (${status}='' or t.status=${status}) and (${model}='' or t.model=${model})
      and (${q}='' or u.email ilike ${'%' + q + '%'} or t.id=${q} or t.user_id=${q} or t.task_id=${q})
@@ -137,7 +138,7 @@ export async function readOps(p: URLSearchParams) {
     featured: cfg['ops_feature_' + m.id] === '1',
   }));
   const recent =
-    await db.execute(sql`select created_at at,model,status,cost_credits credits,id from ai_task where scene in ('v3-studio','v3-stitch')
-   and created_at>=${begin}::timestamptz and created_at<${end}::timestamptz and (${internal} or user_id not in (${excluded})) order by created_at desc limit 8`);
+    await db.execute(sql`select created_at at time zone 'UTC' at,model,status,cost_credits credits,id from ai_task where scene in ('v3-studio','v3-stitch')
+   and created_at at time zone 'UTC'>=${begin}::timestamptz and created_at at time zone 'UTC'<${end}::timestamptz and (${internal} or user_id not in (${excluded})) order by created_at desc limit 8`);
   return { ...common, range, summary, catalog, recent };
 }

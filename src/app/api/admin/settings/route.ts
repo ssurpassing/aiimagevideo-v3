@@ -2,6 +2,8 @@ import { record } from '@/lib/ops/events';
 import { checkAdminAccess, maskSecret } from '@/lib/auth/admin-guard';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { config } from '@/lib/db/schema';
+import { assertSafeHttpsPublicUrl } from '@/lib/security/ssrf';
+import { R2_ACCOUNT_ID_RE, R2_BUCKET_NAME_RE } from '@/lib/storage/r2';
 
 export type SettingFieldDef = {
   key: string;
@@ -178,6 +180,25 @@ export async function POST(req: Request) {
     const cleanVal = rawVal.replace(/^['"]+|['"]+$/g, '').trim();
     if (!cleanVal && SETTING_DEFS.find((d) => d.key === key)?.secret) {
       continue;
+    }
+
+    if (cleanVal) {
+      if (key === 'r2_account_id' && !R2_ACCOUNT_ID_RE.test(cleanVal)) {
+        return Response.json({ error: 'Invalid r2_account_id format' }, { status: 400 });
+      }
+      if (key === 'r2_bucket_name' && !R2_BUCKET_NAME_RE.test(cleanVal)) {
+        return Response.json({ error: 'Invalid r2_bucket_name format' }, { status: 400 });
+      }
+      if (key === 'backend_agent_base_url') {
+        try {
+          await assertSafeHttpsPublicUrl(cleanVal);
+        } catch (err) {
+          return Response.json(
+            { error: err instanceof Error ? err.message : 'Invalid backend_agent_base_url' },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     await db

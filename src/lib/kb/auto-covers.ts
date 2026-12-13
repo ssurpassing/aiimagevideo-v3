@@ -28,6 +28,12 @@ async function reserve(limit: number, requested: string[]) {
   const db = getDb();
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(310059)`);
+    // Expire zombie processing jobs (>2h) and stranded reserved rows (>15m)
+    await tx.execute(sql`update v3_ops_event set data = data || '{"state":"failed"}'::jsonb
+      where kind='kb_cover' and data->>'state'='processing' and at < now() - interval '2 hours'`);
+    await tx.execute(sql`update v3_ops_event set data = data || '{"state":"failed"}'::jsonb
+      where kind='kb_cover' and data->>'state'='reserved' and at < now() - interval '15 minutes'`);
+
     const [usage] = await tx.execute(coverQuotaSQL);
     const available = Math.min(limit, dailyCoverLimit - Number(usage.used));
     if (available <= 0) return [];
@@ -41,7 +47,14 @@ async function reserve(limit: number, requested: string[]) {
           )})`
         : missingPreview
     }
-    and not exists(select 1 from v3_ops_event e where e.kind='kb_cover' and e.subject=p.id)
+    and not exists(
+      select 1 from v3_ops_event e
+      where e.kind='kb_cover' and e.subject=p.id
+        and (
+          e.data->>'state' in ('completed','processing','reserved')
+          or (e.data->>'state'='failed' and e.at > now() - interval '24 hours')
+        )
+    )
     order by published_at desc,id limit ${available}`);
     for (const r of rows)
       await tx.execute(sql`insert into v3_ops_event(kind,subject,data)
@@ -49,9 +62,42 @@ async function reserve(limit: number, requested: string[]) {
     return rows as unknown as Job[];
   });
 }
+
+async function claimPendingJobs(limit = 20): Promise<Job[]> {
+  const db = getDb();
+  const now = Date.now();
+  const leaseUntil = now + 10 * 60_000;
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(310059)`);
+    // Expire zombie processing jobs older than 2 hours so they cannot starve the queue
+    await tx.execute(sql`update v3_ops_event set data = data || '{"state":"failed"}'::jsonb
+      where kind='kb_cover' and data->>'state'='processing' and at < now() - interval '2 hours'`);
+
+    const rows = await tx.execute(sql`select e.id as event_id, p.id, p.content_hash as hash, e.data->>'task' as task
+      from v3_ops_event e
+      join v3_kb_playbook p on p.id=e.subject
+      where e.kind='kb_cover'
+        and e.data->>'state'='processing'
+        and p.preview_image_url=''
+        and p.status='published'
+        and e.at < now() - interval '5 minutes'
+        and e.at >= now() - interval '2 hours'
+        and coalesce((e.data->>'leaseUntil')::bigint, 0) < ${now}
+      order by e.at asc
+      limit ${limit}`);
+
+    for (const r of rows) {
+      await tx.execute(sql`update v3_ops_event
+        set data = data || ${JSON.stringify({ leaseUntil })}::jsonb
+        where id = ${r.event_id}`);
+    }
+    return rows as unknown as Job[];
+  });
+}
+
 async function mark(id: string, state: string, task?: string) {
   await getDb().execute(sql`update v3_ops_event set data=${JSON.stringify({ state, task })}::jsonb
-  where kind='kb_cover' and subject=${id}`);
+  where id = (select id from v3_ops_event where kind='kb_cover' and subject=${id} order by at desc limit 1)`);
 }
 
 export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<string, string> = {}) {
@@ -62,10 +108,7 @@ export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<stri
   if (!key || !config.r2_domain || model.id !== 'flux-3/klein' || model.kieRates?.[resolution] !== 1.6)
     throw new Error('Cover settings unavailable');
   const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
-  const pending =
-    await db.execute(sql`select p.id,p.content_hash as hash,e.data->>'task' as task from v3_ops_event e
- join v3_kb_playbook p on p.id=e.subject where e.kind='kb_cover' and e.data->>'state'='processing'
- and p.preview_image_url='' and p.status='published' and e.at<now()-interval '5 minutes'`);
+  const pending = await claimPendingJobs(20);
   const stats = { submitted: 0, completed: 0, failed: 0, pending: 0 };
   async function processOne(job: Job) {
     let task = job.task;

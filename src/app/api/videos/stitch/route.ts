@@ -2,6 +2,7 @@ import {stitchAndSave} from '@/lib/media/stitch';
 import type {StitchTransition} from '@/lib/media/ffmpeg';
 import { getCurrentUser } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+import { assertTrustedUserMediaUrl } from '@/lib/storage/r2';
 import { logSystemEvent } from '@/lib/telemetry';
 
 export const maxDuration = 180;
@@ -45,13 +46,19 @@ export async function POST(req: Request) {
       );
     }
 
+    const trustedClips = [];
+    for (const c of clips) {
+      const safeUrl = await assertTrustedUserMediaUrl(c.url, user.id);
+      trustedClips.push({ url: safeUrl, title: c.title });
+    }
+
     const transition: StitchTransition =
       body.transition === 'crossfade' ? 'crossfade' : 'cut';
     const filmTitle =
       (body.title || '').trim() ||
-      `Stitched Film (${clips.length} scenes)`;
+      `Stitched Film (${trustedClips.length} scenes)`;
 
-    return Response.json(await stitchAndSave(user.id,clips,transition,filmTitle,body.sessionId));
+    return Response.json(await stitchAndSave(user.id, trustedClips, transition, filmTitle, body.sessionId));
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to stitch videos';
     await logSystemEvent({

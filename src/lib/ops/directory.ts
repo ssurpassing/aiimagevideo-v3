@@ -105,8 +105,8 @@ export function directoryCsv(rows: Record<string, unknown>[]) {
     'tasks',
   ];
   function cell(value: unknown) {
-    const v = String(value ?? '');
-    return '"' + (/^[\s\u0000-\u001f]*[=+@-]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"';
+    const v = String(value ?? '').replaceAll('\u0000', '');
+    return '"' + (/^[\s\u0000-\u001f]*[=+@|-]|^[\t\r]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"';
   }
   return (
     '\ufeff' +

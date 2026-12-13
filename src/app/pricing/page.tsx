@@ -20,15 +20,40 @@ import { useLocale } from '@/components/LocaleProvider';
 import { getExtraMessages } from '@/lib/i18n/ui-extra';
 import { getV3ExtraI18n } from '@/lib/i18n/v3-i18n';
 import { CREDIT_PACKS, SUBSCRIPTION_PLANS } from '@/lib/billing/stripe-plans';
+import { normalizeMediaParams } from '@/lib/ai/model-catalog';
+
+const COST_REF_SPECS: Array<{
+  modelId: string;
+  label: string;
+  resolution?: string;
+  durationSec?: number;
+}> = [
+  { modelId: 'flux-3/klein', label: 'Flux 3 Klein', resolution: '1K' },
+  { modelId: 'nano-banana-3', label: 'Nano Banana 3', resolution: '2K' },
+  { modelId: 'seedream/5-5', label: 'Seedream 5.5', resolution: '2K' },
+  { modelId: 'bytedance/seedance-v1-pro-fast', label: 'Seedance 1.0 Fast', resolution: '720p', durationSec: 5 },
+  { modelId: 'veo-3-1', label: 'Veo 3.1 Lite', resolution: '720p', durationSec: 8 },
+  { modelId: 'google/gemini-omni-flash-1-2', label: 'Gemini Omni 1.2', resolution: '720p', durationSec: 5 },
+  { modelId: 'kling-4.0/keyframe-to-video', label: 'Kling 4.0', resolution: '720p', durationSec: 5 },
+];
 
 const COST_REF_ITEMS = [
-  { name: 'Flux 3 Klein', spec: '1K', credits: 3, type: 'image' as const },
-  { name: 'Nano Banana 3', spec: '2K', credits: 7, type: 'image' as const },
-  { name: 'Seedream 5.5', spec: '2K', credits: 7, type: 'image' as const },
-  { name: 'Seedance 1.0 Fast', spec: '5s · 720p', credits: 9, type: 'video' as const },
-  { name: 'Veo 3.1 Lite', spec: '8s · 720p', credits: 17, type: 'video' as const },
-  { name: 'Gemini Omni 1.2', spec: '5s · 720p', credits: 22, type: 'video' as const },
-  { name: 'Kling 4.0', spec: '5s · 720p', credits: 158, type: 'video' as const },
+  ...COST_REF_SPECS.map((item) => {
+    const norm = normalizeMediaParams(item.modelId, {
+      resolution: item.resolution,
+      durationSec: item.durationSec,
+    });
+    const spec =
+      norm.def.mediaType === 'video'
+        ? `${norm.durationSec ?? norm.def.defaultDurationSec ?? 5}s · ${norm.resolution}`
+        : norm.resolution;
+    return {
+      name: item.label,
+      spec,
+      credits: norm.credits,
+      type: norm.def.mediaType as 'image' | 'video' | 'stitch',
+    };
+  }),
   { name: 'FFmpeg Stitch', spec: '2–8 clips', credits: 0, type: 'stitch' as const },
 ];
 

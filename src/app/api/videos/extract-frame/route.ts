@@ -2,6 +2,7 @@ import { record } from '@/lib/ops/events';
 import { getCurrentUser } from '@/lib/auth';
 import { extractLastFrameToR2 } from '@/lib/media/ffmpeg';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+import { assertTrustedUserMediaUrl } from '@/lib/storage/r2';
 import { logSystemEvent } from '@/lib/telemetry';
 
 export const maxDuration = 60;
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
       return Response.json({ error: 'videoUrl is required' }, { status: 400 });
     }
 
-    const result = await extractLastFrameToR2(videoUrl);
+    const safeVideoUrl = await assertTrustedUserMediaUrl(videoUrl, user.id);
+    const result = await extractLastFrameToR2(safeVideoUrl);
     await record('frame', '', user.id);
     return Response.json(result);
   } catch (err) {

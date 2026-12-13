@@ -17,7 +17,7 @@ jobs:
       - name: Harvest V3 playbooks
         if: env.CRON_SECRET != ''
         env:
-          BASE_URL: ${{ vars.V3_APP_URL || 'https://v3.aiimagevideo.io' }}
+          BASE_URL: ${{ vars.V3_APP_URL || 'https://aiimagevideo.io' }}
         run: |
           curl --fail --silent --show-error --max-time 480 \
             -H "Authorization: Bearer $CRON_SECRET" \

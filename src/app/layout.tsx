@@ -8,7 +8,7 @@ import { isStagingHost } from '@/lib/seo/catalog';
 import { MODEL_COUNTS } from '@/lib/ai/model-catalog';
 import './globals.css';
 
-const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://aiimagevideo.io';
+const appBaseUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://aiimagevideo.io';
 const staging = isStagingHost(appBaseUrl);
 
 export const metadata: Metadata = {

@@ -3,8 +3,75 @@ import { expiredVideoKey } from './retention';
 import { logSystemEvent } from '@/lib/telemetry';
 import { AwsClient } from 'aws4fetch';
 import crypto from 'crypto';
-import { getRuntimeConfigs } from '@/lib/db';
+import { and, desc, eq } from 'drizzle-orm';
+import { getDb, getRuntimeConfigs } from '@/lib/db';
+import { aiTask } from '@/lib/db/schema';
 import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
+
+export const R2_ACCOUNT_ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/i;
+export const R2_BUCKET_NAME_RE = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+
+export function validateR2Identifiers(accountId?: string | null, bucket?: string | null): {
+  accountId: string;
+  bucket: string;
+} {
+  const cleanAccount = (accountId || '').trim();
+  const cleanBucket = (bucket || '').trim();
+  if (!R2_ACCOUNT_ID_RE.test(cleanAccount)) {
+    throw new Error('Invalid R2 account ID format');
+  }
+  if (!R2_BUCKET_NAME_RE.test(cleanBucket)) {
+    throw new Error('Invalid R2 bucket name format');
+  }
+  return { accountId: cleanAccount, bucket: cleanBucket };
+}
+
+/**
+ * Ensures user-supplied video URLs passed to FFmpeg endpoints belong either to our
+ * configured R2 public domain or to a completed task owned by the authenticated user.
+ */
+export async function assertTrustedUserMediaUrl(rawUrl: string, userId: string): Promise<string> {
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Invalid media URL');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Only HTTP(S) media URLs are allowed');
+  }
+
+  const configs = await getRuntimeConfigs();
+  const publicDomain = (configs.r2_domain || '').trim().replace(/\/+$/, '');
+  if (publicDomain) {
+    try {
+      const r2Origin = new URL(publicDomain).origin;
+      if (parsed.origin === r2Origin) {
+        return trimmed;
+      }
+    } catch {
+      // Ignore malformed r2_domain
+    }
+  }
+
+  // Fallback: verify the exact URL appears in one of the user's own recent video tasks
+  const db = getDb();
+  const recentTasks = await db
+    .select({ taskResult: aiTask.taskResult })
+    .from(aiTask)
+    .where(and(eq(aiTask.userId, userId), eq(aiTask.mediaType, 'video')))
+    .orderBy(desc(aiTask.createdAt))
+    .limit(120);
+
+  for (const row of recentTasks) {
+    if (row.taskResult && row.taskResult.includes(trimmed)) {
+      return trimmed;
+    }
+  }
+
+  throw new Error('Only videos hosted in your studio library can be processed');
+}
 
 export async function uploadBufferToR2(params: {
   body: Uint8Array | Buffer;
@@ -21,10 +88,11 @@ export async function uploadBufferToR2(params: {
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
     return { ok: false, error: 'R2 credentials not configured in config table' };
   }
+  const safeR2 = validateR2Identifiers(accountId, bucket);
 
-  const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+  const endpoint = `https://${safeR2.accountId}.r2.cloudflarestorage.com`;
   const cleanKey = params.key.replace(/^\/+/, '');
-  const putUrl = `${endpoint}/${bucket}/${cleanKey}`;
+  const putUrl = `${endpoint}/${safeR2.bucket}/${cleanKey}`;
   const bytes = params.body;
 
   const client = new AwsClient({
@@ -122,9 +190,10 @@ export async function mirrorRemoteMediaToR2(
 export async function purgeExpiredVideos(now = Date.now(), config?: Record<string, string>) {
   const c = config ?? await getRuntimeConfigs();
   if (!c.r2_bucket_name) return 0;
+  const safeR2 = validateR2Identifiers(c.r2_account_id, c.r2_bucket_name);
   const client = new AwsClient({ accessKeyId: c.r2_access_key,
     secretAccessKey: c.r2_secret_key, region: 'auto', service: 's3' });
-  const base = `https://${c.r2_account_id}.r2.cloudflarestorage.com/${c.r2_bucket_name}`;
+  const base = `https://${safeR2.accountId}.r2.cloudflarestorage.com/${safeR2.bucket}`;
   const list = await client.fetch(base + '?list-type=2&prefix=v3%2Fretained%2F&max-keys=1000', { signal: AbortSignal.timeout(30_000) });
   if (!list.ok) throw new Error('R2 list HTTP ' + list.status);
   const xml = await list.text();

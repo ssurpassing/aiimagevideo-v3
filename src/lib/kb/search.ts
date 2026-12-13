@@ -36,12 +36,11 @@ export async function listPublishedPlaybooks(params?: {
   limit?: number;
 }) {
   const limit = Math.min(80, Math.max(1, params?.limit || 36));
-  const qClean = (params?.q || '').trim().toLowerCase();
+  const qClean = (params?.q || '').trim().toLowerCase().slice(0, 120);
   const vertical = params?.vertical || 'all';
   const mediaType = params?.mediaType || 'all';
-  const cacheKey = `kb:list:${mediaType}:${vertical}:${limit}:${qClean}`;
 
-  return getSwrCached(cacheKey, { ttlMs: 120_000, staleMs: 600_000 }, async () => {
+  const runQuery = async () => {
     const db = getDb();
     const conditions = [eq(v3KbPlaybook.status, 'published')];
 
@@ -78,19 +77,33 @@ export async function listPublishedPlaybooks(params?: {
         desc(v3KbPlaybook.publishedAt)
       )
       .limit(limit);
-  });
+  };
+
+  // Skip SWR cache for arbitrary free-text queries to prevent unbounded cache cardinality
+  if (qClean) {
+    return runQuery();
+  }
+
+  const cacheKey = `kb:list:${mediaType}:${vertical}:${limit}`;
+  return getSwrCached(cacheKey, { ttlMs: 120_000, staleMs: 600_000 }, runQuery);
 }
 
 export async function getPlaybookBySlug(slug: string) {
-  return getSwrCached(`kb:slug:${slug}`, { ttlMs: 120_000, staleMs: 600_000 }, async () => {
-    const db = getDb();
-    const rows = await db
-      .select()
-      .from(v3KbPlaybook)
-      .where(and(eq(v3KbPlaybook.slug, slug), eq(v3KbPlaybook.status, 'published')))
-      .limit(1);
-    return rows[0] || null;
-  });
+  const cleanSlug = slug.trim();
+  if (!cleanSlug || cleanSlug.length > 180) return null;
+  return getSwrCached(
+    `kb:slug:${cleanSlug}`,
+    { ttlMs: 120_000, staleMs: 600_000, skipCacheIf: (val) => val === null },
+    async () => {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(v3KbPlaybook)
+        .where(and(eq(v3KbPlaybook.slug, cleanSlug), eq(v3KbPlaybook.status, 'published')))
+        .limit(1);
+      return rows[0] || null;
+    }
+  );
 }
 
 /**

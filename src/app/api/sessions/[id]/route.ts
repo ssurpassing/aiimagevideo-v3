@@ -1,5 +1,5 @@
 import { isExpired } from '@/lib/storage/retention';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { aiTask, v3CreativeMessage, v3CreativeSession } from '@/lib/db/schema';
@@ -37,12 +37,20 @@ export async function GET(
       .select()
       .from(v3CreativeMessage)
       .where(eq(v3CreativeMessage.sessionId, id))
-      .orderBy(asc(v3CreativeMessage.createdAt)),
+      .orderBy(asc(v3CreativeMessage.createdAt))
+      .limit(200),
     db
       .select()
       .from(aiTask)
-      .where(eq(aiTask.userId, user.id))
-      .orderBy(asc(aiTask.createdAt)),
+      .where(
+        and(
+          eq(aiTask.userId, user.id),
+          sql`left(btrim(coalesce(${aiTask.options}, '')), 1) = '{'`,
+          sql`(${aiTask.options}::jsonb->>'sessionId') = ${id}`
+        )
+      )
+      .orderBy(asc(aiTask.createdAt))
+      .limit(120),
   ]);
 
   const sessionTasks = userTasks.filter((t) => {

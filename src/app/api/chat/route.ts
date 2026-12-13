@@ -115,6 +115,7 @@ function buildKbSynthesizedBoard(params: {
   preferredAspectRatio?: string;
   agentMode?: 'image' | 'video' | 'board' | 'research';
   selectedCard?: { cardId: string; label: string; prompt: string; aspectRatio: string } | null;
+  disabledModelIds?: Set<string>;
 }) {
   const { userQuery, playbooks, preferredModel, preferredAspectRatio, agentMode, selectedCard } =
     params;
@@ -129,13 +130,31 @@ function buildKbSynthesizedBoard(params: {
     /video|reel|tiktok|veo|kling|seedance|sora|wan|runway|视频|短片|运镜|广告片/i.test(userQuery);
   const def = getModelDefinition(preferredModel);
 
-  const primaryModel = isVideoIntent
-    ? def.mediaType === 'video'
-      ? def.id
-      : 'veo-3-1'
-    : def.id;
-  const secondaryModel = isVideoIntent ? 'google/gemini-omni-flash-1-2' : 'flux-3/klein';
-  const tertiaryModel = isVideoIntent ? 'bytedance/seedance-v1-pro-fast' : 'seedream/5-5';
+  const pickActiveModel = (id: string, fallbackType: 'image' | 'video') => {
+    const candidate = getModelDefinition(id);
+    if (!params.disabledModelIds?.has(candidate.id)) return candidate.id;
+    const replacement = listModelsByType(fallbackType).find(
+      (m) => !params.disabledModelIds?.has(m.id) && m.supportsTextToMedia
+    );
+    return replacement?.id || candidate.id;
+  };
+
+  const primaryModel = pickActiveModel(
+    isVideoIntent
+      ? def.mediaType === 'video'
+        ? def.id
+        : 'veo-3-1'
+      : def.id,
+    isVideoIntent ? 'video' : 'image'
+  );
+  const secondaryModel = pickActiveModel(
+    isVideoIntent ? 'google/gemini-omni-flash-1-2' : 'flux-3/klein',
+    isVideoIntent ? 'video' : 'image'
+  );
+  const tertiaryModel = pickActiveModel(
+    isVideoIntent ? 'bytedance/seedance-v1-pro-fast' : 'seedream/5-5',
+    isVideoIntent ? 'video' : 'image'
+  );
 
   const makeCard = (
     cardId: string,
@@ -334,11 +353,18 @@ export async function POST(req: Request) {
     const sessionId = body.sessionId || `board_${crypto.randomBytes(6).toString('hex')}`;
     const configPolicy = await getRuntimeConfigs();
     const enabled = (m: ReturnType<typeof getModelDefinition>) => configPolicy['ops_pause_'+m.id]!=='1';
-    const available = (id?: string) => {
-      const model=getModelDefinition(id);
+    const activeModels = listModelsByType('all').filter(enabled);
+    const disabledModelIds = new Set(listModelsByType('all').filter((m) => !enabled(m)).map((m) => m.id));
+    const available = (id?: string, fallbackType?: 'image' | 'video') => {
+      const model = getModelDefinition(id);
       if (enabled(model)) return model;
-      const replacement=listModelsByType(model.mediaType).filter(m=>enabled(m)&&m.supportsTextToMedia&&m.defaultCredits<110)
-        .sort((a,b)=>a.defaultCredits-b.defaultCredits)[0];
+      const targetType = fallbackType || model.mediaType;
+      const replacement =
+        listModelsByType(targetType)
+          .filter((m) => enabled(m) && m.supportsTextToMedia && m.defaultCredits < 110)
+          .sort((a, b) => a.defaultCredits - b.defaultCredits)[0] ||
+        listModelsByType(targetType).find(enabled) ||
+        activeModels[0];
       if (!replacement) throw new Error('Model unavailable');
       return replacement;
     };
@@ -368,14 +394,9 @@ export async function POST(req: Request) {
     };
     const lastUserText = extractLastUserText(messages);
 
-    const userDefaultImage = body.userDefaultModels?.imageModel
-      ? available(body.userDefaultModels.imageModel).id
-      : 'nano-banana-3';
-    const userDefaultVideo = body.userDefaultModels?.videoModel
-      ? available(body.userDefaultModels.videoModel).id
-      : 'veo-3-1';
+    const userDefaultImage = available(body.userDefaultModels?.imageModel || 'nano-banana-3', 'image').id;
+    const userDefaultVideo = available(body.userDefaultModels?.videoModel || 'veo-3-1', 'video').id;
 
-    const activeModels = listModelsByType('all').filter(enabled);
     const modelSchema = z.enum(activeModels.map(m => m.id) as [string, ...string[]]);
     const durationSchema = z.coerce.number().int().positive().optional();
     const promoted = listModelsByType('all').filter(m=>enabled(m)&&m.defaultCredits<110&&configPolicy['ops_feature_'+m.id]==='1');
@@ -428,7 +449,7 @@ export async function POST(req: Request) {
         .where(eq(v3CreativeSession.id, sessionId))
         .limit(1);
 
-      if (existingSess[0] && existingSess[0].userId && existingSess[0].userId !== user.id) {
+      if (existingSess[0] && existingSess[0].userId !== user.id) {
         canPersistSession = false;
         return Response.json({ error: 'Forbidden session access' }, { status: 403 });
       }
@@ -710,6 +731,10 @@ export async function POST(req: Request) {
                   : ('error' as const),
               cardId: directId,
               mediaType: resolvedModel.mediaType,
+              model: resolvedModel.id,
+              aspectRatio: settings.aspectRatio,
+              resolution: settings.resolution,
+              durationSec: settings.durationSec,
               message: e.message || 'Generation failed',
               prompt,
             };
@@ -849,6 +874,7 @@ export async function POST(req: Request) {
             preferredAspectRatio,
             agentMode,
             selectedCard: body.selectedCard,
+            disabledModelIds,
           });
 
           writer.write({
@@ -889,6 +915,7 @@ export async function POST(req: Request) {
         }
       },
       onFinish: async ({ messages: finished }) => {
+        if (!canPersistSession) return;
         const lastAssistant = finished[finished.length - 1];
         if (lastAssistant?.role === 'assistant') {
           await db

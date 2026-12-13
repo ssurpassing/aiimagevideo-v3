@@ -29,7 +29,7 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
   events as (select e.* from v3_ops_event e,bounds where at>=least(c,now()-interval '30 days') and at<=now()
     and (actor is null or actor not in (select user_id from ignored)) and kind in ('view','active','direct','plan','remix','download','search','notFound')),
   payments as (
-    select o.user_id, o.paid_at at time zone 'UTC' ts, coalesce(o.payment_amount,o.amount)/100.0 usd,
+    select o.user_id, coalesce(o.paid_at, o.created_at) at time zone 'UTC' ts, coalesce(o.payment_amount,o.amount)/100.0 usd,
       case when payment_type='one-time' then 'packs' else 'subscriptions' end kind
       from "order" o join people p on p.id=o.user_id where o.status='paid' and left(order_no,6)='v3ord_' and lower(currency)='usd'
     union all select c.user_id,c.created_at at time zone 'UTC',
@@ -75,7 +75,7 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
     round((percentile_cont(0.95) within group(order by extract(epoch from completed_at-created_at)) filter(where status='completed'))::numeric,1) p95
     from tasks t,bounds where ts>=a group by model,media_type order by total desc),
   activity as (select actor uid,at ts from events where actor is not null and kind in ('view','active','direct','plan','remix','download')
-    union all select user_id,created_at at time zone 'UTC' from ai_task,bounds where scene like 'v3-%' and created_at>=least(a,now()-interval '30 days') and user_id not in (select user_id from ignored)
+    union all select user_id,created_at at time zone 'UTC' from ai_task,bounds where scene like 'v3-%' and created_at at time zone 'UTC'>=least(a,now()-interval '30 days') and user_id not in (select user_id from ignored)
     union all select user_id,created_at from v3_llm_usage,bounds where route='/api/chat' and created_at>=least(a,now()-interval '30 days') and user_id not in (select user_id from ignored)),
   retention as (select days,count(*) eligible,count(*) filter(where exists(
     select 1 from activity x where x.uid=p.id and (x.ts at time zone 'Asia/Shanghai')::date=(registered at time zone 'Asia/Shanghai')::date+days)) retained
@@ -107,8 +107,11 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
   pages as (select kind,subject,count(*) total,count(*) filter(where data->>'empty'='true') empty
     from events,bounds where at>=a and at<b and kind in ('view','search','notFound') group by kind,subject order by total desc limit 150),
   plans as (select plan_name plan,count(*) total,sum(coalesce(payment_amount,amount))/100.0 revenue from "order",bounds
-    where status='paid' and paid_at>=a and paid_at<b and left(order_no,6)='v3ord_' and user_id not in (select user_id from ignored) group by plan_name),
-  sizes as (select model,options::jsonb->>'resolution' resolution,options::jsonb->>'durationSec' duration,count(*) total
+    where status='paid' and coalesce(paid_at,created_at) at time zone 'UTC'>=a and coalesce(paid_at,created_at) at time zone 'UTC'<b and left(order_no,6)='v3ord_' and user_id not in (select user_id from ignored) group by plan_name),
+  sizes as (select model,
+    (case when left(btrim(coalesce(options,'')),1)='{' then options::jsonb else '{}'::jsonb end)->>'resolution' resolution,
+    (case when left(btrim(coalesce(options,'')),1)='{' then options::jsonb else '{}'::jsonb end)->>'durationSec' duration,
+    count(*) total
     from tasks,bounds where ts>=a group by 1,2,3 order by total desc limit 60)
   select
     (select json_agg(s order by slot) from stats s) stats,
@@ -132,7 +135,7 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
     (select count(distinct uid) from activity where ts>now()-interval '24 hours') dau,
     (select count(distinct uid) from activity where ts>now()-interval '7 days') wau,
     (select count(distinct uid) from activity where ts>now()-interval '30 days') mau,
-    (select count(*) from subscription,bounds where canceled_at>=a and canceled_at<b and user_id not in (select user_id from ignored)) cancellations,
+    (select count(*) from subscription,bounds where canceled_at at time zone 'UTC'>=a and canceled_at at time zone 'UTC'<b and user_id not in (select user_id from ignored)) cancellations,
     (select coalesce(sum(case when interval='year' then amount/12.0 else amount end),0)/100 from subscription
       where status='active' and lower(currency)='usd' and user_id not in (select user_id from ignored)) mrr,
     (select coalesce(sum(remaining_credits),0) from credit where transaction_type='grant' and status='active'

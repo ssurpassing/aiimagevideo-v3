@@ -4,6 +4,7 @@ import os from 'node:os';
 import { sql } from 'drizzle-orm';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { getStripeClient } from '@/lib/billing/stripe';
+import { validateR2Identifiers } from '@/lib/storage/r2';
 
 export async function kieBalance() {
   const c = await getRuntimeConfigs();
@@ -29,6 +30,7 @@ export async function inventory(full = true) {
   const c = await getRuntimeConfigs();
   if (!c.r2_bucket_name || !c.r2_access_key || !c.r2_secret_key || !c.r2_account_id)
     throw new Error('unconfigured');
+  const safeR2 = validateR2Identifiers(c.r2_account_id, c.r2_bucket_name);
   const client = new AwsClient({
     accessKeyId: c.r2_access_key,
     secretAccessKey: c.r2_secret_key,
@@ -36,7 +38,7 @@ export async function inventory(full = true) {
     region: 'auto',
     retries: 1,
   });
-  const base = 'https://' + c.r2_account_id + '.r2.cloudflarestorage.com/' + c.r2_bucket_name;
+  const base = 'https://' + safeR2.accountId + '.r2.cloudflarestorage.com/' + safeR2.bucket;
   let token = '',
     pages = 0,
     backup = 0,

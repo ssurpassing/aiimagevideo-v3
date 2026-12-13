@@ -16,15 +16,40 @@ function store(): Map<string, CacheEntry<unknown>> {
   return globalCache.__v3SwrCache;
 }
 
+const MAX_CACHE_ENTRIES = 500;
+
+function pruneCache(map: Map<string, CacheEntry<unknown>>, now: number) {
+  if (map.size < MAX_CACHE_ENTRIES) return;
+  for (const [k, entry] of map.entries()) {
+    if (entry.staleUntil <= now && !entry.revalidating) {
+      map.delete(k);
+    }
+  }
+  if (map.size >= MAX_CACHE_ENTRIES) {
+    let toRemove = map.size - Math.floor(MAX_CACHE_ENTRIES * 0.8);
+    for (const k of map.keys()) {
+      map.delete(k);
+      toRemove--;
+      if (toRemove <= 0) break;
+    }
+  }
+}
+
 /**
  * Stale-While-Revalidate in-memory server cache.
  * - Fresh hit: returns in <1ms without touching Postgres.
  * - Stale hit: returns cached value in <1ms AND refreshes silently in background.
  * - Miss or forceFresh: fetches live and populates cache.
+ * - Bounded to MAX_CACHE_ENTRIES to prevent unbounded memory growth.
  */
 export async function getSwrCached<T>(
   key: string,
-  opts: { ttlMs: number; staleMs?: number; forceFresh?: boolean },
+  opts: {
+    ttlMs: number;
+    staleMs?: number;
+    forceFresh?: boolean;
+    skipCacheIf?: (value: T) => boolean;
+  },
   fetcher: () => Promise<T>
 ): Promise<T> {
   const map = store();
@@ -39,6 +64,10 @@ export async function getSwrCached<T>(
       if (!existing.revalidating) {
         existing.revalidating = fetcher()
           .then((fresh) => {
+            if (opts.skipCacheIf?.(fresh)) {
+              map.delete(key);
+              return fresh;
+            }
             const t = Date.now();
             map.set(key, {
               value: fresh,
@@ -55,15 +84,19 @@ export async function getSwrCached<T>(
       }
       return existing.value;
     }
+    map.delete(key);
   }
 
   const value = await fetcher();
-  const t = Date.now();
-  map.set(key, {
-    value,
-    freshUntil: t + opts.ttlMs,
-    staleUntil: t + opts.ttlMs + (opts.staleMs ?? opts.ttlMs * 3),
-  });
+  if (!opts.skipCacheIf?.(value)) {
+    const t = Date.now();
+    pruneCache(map, t);
+    map.set(key, {
+      value,
+      freshUntil: t + opts.ttlMs,
+      staleUntil: t + opts.ttlMs + (opts.staleMs ?? opts.ttlMs * 3),
+    });
+  }
   return value;
 }
 

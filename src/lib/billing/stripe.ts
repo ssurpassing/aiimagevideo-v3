@@ -297,16 +297,50 @@ export async function settleStripeEvent(event: Stripe.Event, stripe: Stripe, sto
       )
       .limit(1);
     const existingSub = found[0];
-    if (!existingSub) return { handled: false, reason: 'subscription_not_found' };
+    if (!existingSub) {
+      // Retry out-of-order subscription events arriving right before checkout.session.completed
+      const ageSec = Math.floor(Date.now() / 1000) - (event.created || 0);
+      if (ageSec < 600) {
+        const retryErr = new Error('Subscription not yet created; retry shortly') as Error & {
+          statusCode?: number;
+        };
+        retryErr.statusCode = 503;
+        throw retryErr;
+      }
+      return { handled: false, reason: 'subscription_not_found' };
+    }
 
     const status =
       event.type === 'customer.subscription.deleted' ? 'canceled' : subObj.status || 'active';
+
+    const subItem = subObj.items?.data?.[0];
+    const rawPeriodStart =
+      subItem?.current_period_start ??
+      (subObj as unknown as { current_period_start?: number }).current_period_start;
+    const rawPeriodEnd =
+      subItem?.current_period_end ??
+      (subObj as unknown as { current_period_end?: number }).current_period_end;
+    const rawCancelEnd = subObj.cancel_at ?? rawPeriodEnd;
 
     await db
       .update(subscription)
       .set({
         status,
-        canceledAt: subObj.canceled_at ? new Date(subObj.canceled_at * 1000) : existingSub.canceledAt,
+        currentPeriodStart: rawPeriodStart
+          ? new Date(rawPeriodStart * 1000)
+          : existingSub.currentPeriodStart,
+        currentPeriodEnd: rawPeriodEnd
+          ? new Date(rawPeriodEnd * 1000)
+          : existingSub.currentPeriodEnd,
+        canceledAt: subObj.canceled_at
+          ? new Date(subObj.canceled_at * 1000)
+          : existingSub.canceledAt,
+        canceledEndAt:
+          subObj.cancel_at_period_end && rawCancelEnd
+            ? new Date(rawCancelEnd * 1000)
+            : subObj.cancel_at
+              ? new Date(subObj.cancel_at * 1000)
+              : existingSub.canceledEndAt,
         updatedAt: new Date(),
       })
       .where(eq(subscription.id, existingSub.id));

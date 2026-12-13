@@ -52,6 +52,12 @@ export async function POST(req: Request) {
     return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
+  if (body.action !== 'grant_credits' && body.action !== 'deduct_credits') {
+    return Response.json(
+      { error: 'Invalid action; must be grant_credits or deduct_credits' },
+      { status: 400 }
+    );
+  }
   const amountNum = Number(body.amount);
   if (!body.userId || !Number.isFinite(amountNum) || amountNum <= 0 || amountNum > 1_000_000) {
     return Response.json(

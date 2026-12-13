@@ -14,7 +14,7 @@ jobs:
         run: |
           set -euo pipefail
           check() {
-            curl -fsS --retry 2 --retry-delay 4 --max-time 18 "https://v3.aiimagevideo.io$1"
+            curl -fsSL --retry 2 --retry-delay 4 --max-time 18 "https://aiimagevideo.io$1"
           }
           check / > index.html
           grep -qi '<html' index.html

@@ -888,7 +888,10 @@ function Desk({ params }: { params: string }) {
           const csv = [keys, ...list.map((r) => keys.map((k) => String(r[k] ?? '')))]
             .map((row) =>
               row
-                .map((v) => '"' + v.replace(/^([\s]*[+@=-])/, "'$1").replaceAll('"', '""') + '"')
+                .map((raw) => {
+                  const v = raw.replaceAll('\u0000', '');
+                  return '"' + (/^[\s\u0000-\u001f]*[=+@|-]|^[\t\r]/.test(v) ? "'" : '') + v.replaceAll('"', '""') + '"';
+                })
                 .join(','),
             )
             .join('\r\n');
@@ -981,6 +984,7 @@ function Desk({ params }: { params: string }) {
       }
       case 'user': {
         const u = d.person;
+        if (!u) return <p className={styles.empty}>{t('empty')}</p>;
         return (
           <>
             <Panel

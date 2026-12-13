@@ -33,8 +33,8 @@ def split(path):
 
 
 def studio(slug):
-    video = re.search("video|motion-control|seedance|veo-|kling-|wan-|hailuo|runway|vidu|pixverse|omni", slug)
-    return "/studio?mode=video" if video and "kling-4-0-image" not in slug else "/studio?mode=image"
+    video = re.search("video|motion-control|seedance|veo-|kling-|wan-|hailuo|runway|vidu|pixverse|omni|minimax|grok-imagine-1-5-preview|sora-2", slug)
+    return "/studio?mode=video" if video and "kling-4-0-image" not in slug and "minimax-h3-image" not in slug else "/studio?mode=image"
 
 
 def media_url(url):

@@ -478,7 +478,13 @@ export function VisualAgentBoard({
   const addAttachedRef = useCallback((url: string, role: ReferenceRole = 'subject') => {
     setAttachedRefs((prev) => {
       if (prev.some((r) => r.url === url)) return prev;
-      return [...prev, { url, role }].slice(0, MAX_REFERENCES);
+      const next = [...prev, { url, role }].slice(0, MAX_REFERENCES);
+      bodyRef.current = {
+        ...bodyRef.current,
+        attachedImageUrls: next.map((r) => r.url),
+        attachedReferences: next,
+      };
+      return next;
     });
   }, []);
 
@@ -562,6 +568,13 @@ export function VisualAgentBoard({
   const sessionAutoLoadedRef = useRef(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const lastBoardSessionRef = useRef<string>(sessionId);
+  const activeSessionIdRef = useRef<string>(sessionId);
+  activeSessionIdRef.current = sessionId;
+  const loadProjectAbortRef = useRef<AbortController | null>(null);
+  const loadProjectSeqRef = useRef(0);
+  const appliedToolCallsRef = useRef<Set<string>>(new Set());
+  const cardVersionsRef = useRef(cardVersions);
+  cardVersionsRef.current = cardVersions;
   const chatEndRef = useRef<HTMLDivElement>(null);
   const refUploadInputRef = useRef<HTMLInputElement>(null);
 
@@ -702,7 +715,7 @@ export function VisualAgentBoard({
     if (pinnedPlaybook) kbMap.set(pinnedPlaybook.slug, pinnedPlaybook);
     const webImgMap = new Map<string, WebInspirationImage>();
     const webCiteMap = new Map<string, WebCitation>();
-    const toolRenderUpdates: Record<string, CardRenderState> = {};
+    const toolRenderUpdates: Record<string, CardRenderState & { toolCallId?: string }> = {};
     const generated = new Map<string, BoardConceptCard>();
 
     for (const msg of messages) {
@@ -741,14 +754,25 @@ export function VisualAgentBoard({
             message?: string;
           };
           const cid = out.cardId || 'dir-a';
+          const toolCallId = typeof p.toolCallId === 'string' ? p.toolCallId : `${msg.id}:${cid}:${out.internalTaskId || out.status || ''}`;
+          if (cid.startsWith('direct-') && out.prompt && out.model && out.mediaType) {
+            const def = getModelDefinition(out.model);
+            generated.set(cid, {
+              cardId: cid,
+              tag: studioText(locale, out.mediaType),
+              title: out.prompt.slice(0, 55),
+              rationale: def.name,
+              mediaType: out.mediaType,
+              model: out.model,
+              prompt: out.prompt,
+              aspectRatio: out.aspectRatio || def.defaultAspectRatio,
+              resolution: out.resolution || def.defaultResolution,
+              durationSec: out.durationSec,
+            });
+          }
           if (out.status === 'pending' && out.internalTaskId) {
-            if(cid.startsWith('direct-') && out.prompt && out.model && out.mediaType){
-              const def=getModelDefinition(out.model);
-              generated.set(cid,{cardId:cid,tag:studioText(locale,out.mediaType),title:out.prompt.slice(0,55),rationale:def.name,
-               mediaType:out.mediaType,model:out.model,prompt:out.prompt,aspectRatio:out.aspectRatio||def.defaultAspectRatio,
-               resolution:out.resolution||def.defaultResolution,durationSec:out.durationSec});
-            }
             toolRenderUpdates[cid] = {
+              toolCallId,
               taskId: out.internalTaskId,
               status: 'processing',
               mediaType: out.mediaType,
@@ -756,11 +780,11 @@ export function VisualAgentBoard({
               costCredits: out.costCredits,
             };
           } else if (out.status === 'requires_auth') {
-            toolRenderUpdates[cid] = { status: 'requires_auth', error: out.message };
+            toolRenderUpdates[cid] = { toolCallId, status: 'requires_auth', error: out.message };
           } else if (out.status === 'insufficient_credits') {
-            toolRenderUpdates[cid] = { status: 'insufficient_credits', error: out.message };
+            toolRenderUpdates[cid] = { toolCallId, status: 'insufficient_credits', error: out.message };
           } else if (out.status === 'error') {
-            toolRenderUpdates[cid] = { status: 'failed', error: out.message };
+            toolRenderUpdates[cid] = { toolCallId, status: 'failed', error: out.message };
           }
         }
       }
@@ -901,27 +925,59 @@ export function VisualAgentBoard({
     setCardRenders((prev) => {
       let changed = false;
       const merged = { ...prev };
-      for (const [cid, upd] of Object.entries(updates)) {
-        if (merged[cid]?.status === 'completed' && merged[cid]?.taskId === upd.taskId) continue;
-        if (
-          merged[cid]?.status === upd.status &&
-          merged[cid]?.taskId === upd.taskId &&
-          merged[cid]?.error === upd.error
-        ) {
-          continue;
+      for (const [cid, rawUpd] of Object.entries(updates)) {
+        const { toolCallId, ...upd } = rawUpd;
+        const callKey = toolCallId ? `${sessionId}:${toolCallId}` : '';
+        if (callKey && appliedToolCallsRef.current.has(callKey)) continue;
+
+        const existing = merged[cid];
+        // Never let a replayed historical tool output overwrite a newer task or a terminal state
+        if (existing) {
+          if (upd.status === 'processing') {
+            if (existing.taskId && upd.taskId && existing.taskId !== upd.taskId) {
+              if (callKey) appliedToolCallsRef.current.add(callKey);
+              continue;
+            }
+            if (
+              existing.status === 'completed' ||
+              existing.status === 'failed' ||
+              existing.status === 'requires_auth' ||
+              existing.status === 'insufficient_credits'
+            ) {
+              if (callKey) appliedToolCallsRef.current.add(callKey);
+              continue;
+            }
+          }
+          if (
+            existing.status === upd.status &&
+            existing.taskId === upd.taskId &&
+            existing.error === upd.error
+          ) {
+            if (callKey) appliedToolCallsRef.current.add(callKey);
+            continue;
+          }
         }
+        if (callKey) appliedToolCallsRef.current.add(callKey);
         merged[cid] = upd;
         changed = true;
       }
       return changed ? merged : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toolRenderSig]);
+  }, [toolRenderSig, sessionId]);
 
-  const dispatchMission = async (overrideText?: string, forceMode?: WorkflowMode) => {
+  const dispatchMission = async (
+    overrideText?: string,
+    forceMode?: WorkflowMode,
+    bodyOverrides?: Partial<typeof bodyRef.current>
+  ) => {
     const text = (overrideText ?? commandInput).trim();
     if (!text || isRunning) return;
     const effectiveMode: WorkflowMode = forceMode ?? (overrideText ? 'plan' : workflowMode);
+
+    if (bodyOverrides) {
+      bodyRef.current = { ...bodyRef.current, ...bodyOverrides };
+    }
 
     if (!user.authenticated) {
       const qs = new URLSearchParams();
@@ -988,6 +1044,7 @@ export function VisualAgentBoard({
       return;
     }
     setGlobalNotice('');
+    const originSessionId = sessionId;
     setCardRenders((prev) => ({
       ...prev,
       [card.cardId]: { status: 'submitting', model: modelDef.id, mediaType: modelDef.mediaType },
@@ -1005,12 +1062,16 @@ export function VisualAgentBoard({
           durationSec: norm.durationSec,
           referenceImageUrls: attachedUrls,
           referenceRoles: attachedRefs,
-          sessionId,
+          sessionId: originSessionId,
           cardId: card.cardId,
           title: card.title,
         }),
       });
       const data = await res.json();
+      if (activeSessionIdRef.current !== originSessionId) {
+        notifyTaskCenter();
+        return;
+      }
       if (res.status === 401) {
         setCardRenders((prev) => ({
           ...prev,
@@ -1045,6 +1106,10 @@ export function VisualAgentBoard({
       }));
       notifyTaskCenter();
     } catch (err) {
+      if (activeSessionIdRef.current !== originSessionId) {
+        notifyTaskCenter();
+        return;
+      }
       setCardRenders((prev) => ({
         ...prev,
         [card.cardId]: {
@@ -1208,11 +1273,18 @@ export function VisualAgentBoard({
       setProjectsDrawerOpen(false);
       return;
     }
+    loadProjectAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadProjectAbortRef.current = controller;
+    const seq = ++loadProjectSeqRef.current;
+
     try {
       saveOutgoingBoardSnapshot();
-      const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, {
+        signal: controller.signal,
+      });
       const data = await res.json();
-      if (!res.ok) return;
+      if (!res.ok || seq !== loadProjectSeqRef.current || controller.signal.aborted) return;
       const snap = readBoardSnapshots()[id];
       const saved = data.session?.activeReportJson as VisualBoardPayload | null;
       let validBoard = saved && saved.conceptCards ? saved : null;
@@ -1326,10 +1398,11 @@ export function VisualAgentBoard({
 
       const loadedMsgs = (data.messages || []) as UIMessage[];
       pendingMessagesRef.current = { sessionId: id, messages: loadedMsgs };
+      appliedToolCallsRef.current.clear();
+      activeSessionIdRef.current = id;
       writeActiveTabSessionId(id);
 
       setSessionId(id);
-      setMessages(loadedMsgs);
       setLoadedBoard(validBoard);
       setWorkflowMode(nextWorkflowMode);
       setAgentMode(nextAgentMode);
@@ -1387,11 +1460,15 @@ export function VisualAgentBoard({
   }, [initialSessionId, user.authenticated]);
 
   const handleNewBoard = () => {
+    loadProjectAbortRef.current?.abort();
+    loadProjectSeqRef.current++;
     saveOutgoingBoardSnapshot();
     writeActiveTabSessionId(null);
-    pendingMessagesRef.current = null;
-    setSessionId(`board_${Math.random().toString(36).slice(2, 10)}`);
-    setMessages([]);
+    const nextId = `board_${Math.random().toString(36).slice(2, 10)}`;
+    pendingMessagesRef.current = { sessionId: nextId, messages: [] };
+    appliedToolCallsRef.current.clear();
+    activeSessionIdRef.current = nextId;
+    setSessionId(nextId);
     setLoadedBoard(null);
     setCardRenders({});
     setCardPrompts({});
@@ -1484,7 +1561,7 @@ export function VisualAgentBoard({
 
   // Auto-save unsent draft (full composer params) & per-board customizations cleanly to localStorage
   useEffect(() => {
-    if (!draftHydrated) return;
+    if (!draftHydrated || pendingMessagesRef.current) return;
     if (!hasBoardActivity) {
       writeEmptyDraft({
         text: commandInput,
@@ -1572,17 +1649,14 @@ export function VisualAgentBoard({
                   targetCard?.durationSec
                 );
                 const usedPrompt = cardPrompts[cid] || targetCard?.prompt || '';
-                setCardVersions((prev) => {
-                  const existing = prev[cid] || [];
-                  if (
-                    existing.some(
-                      (v) =>
-                        (st.taskId && v.taskId === st.taskId) ||
-                        v.imageUrl === upd.imageUrl
-                    )
-                  ) {
-                    return prev;
-                  }
+                const existing = cardVersionsRef.current[cid] || [];
+                if (
+                  !existing.some(
+                    (v) =>
+                      (st.taskId && v.taskId === st.taskId) ||
+                      v.imageUrl === upd.imageUrl
+                  )
+                ) {
                   const nextVerNum = existing.length + 1;
                   const nextEntry: CardVersion = {
                     version: nextVerNum,
@@ -1595,14 +1669,39 @@ export function VisualAgentBoard({
                     prompt: usedPrompt,
                     createdAt: new Date().toISOString(),
                   };
+                  setCardVersions((prev) => {
+                    const list = prev[cid] || [];
+                    if (
+                      list.some(
+                        (v) =>
+                          (st.taskId && v.taskId === st.taskId) ||
+                          v.imageUrl === upd.imageUrl
+                      )
+                    ) {
+                      return prev;
+                    }
+                    return { ...prev, [cid]: [...list, nextEntry] };
+                  });
                   setCardActiveVersion((av) => ({ ...av, [cid]: nextVerNum }));
-                  return { ...prev, [cid]: [...existing, nextEntry] };
-                });
+                }
               }
             }}
           />
         ) : null
       )}
+
+      {/* Always-mounted hidden reference upload input so every tab & card button works */}
+      <input
+        ref={refUploadInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) handleUploadFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
 
       {/* Collapsible Saved Projects Drawer (works in both Empty & Active modes) */}
       {projectsDrawerOpen && (
@@ -2138,10 +2237,15 @@ export function VisualAgentBoard({
                       onClick={() => {
                         setAgentMode('video');
                         setPreferredModel(userDefaultModels.videoModel);
-                        dispatchMission(
+                        void dispatchMission(
                           isZh
                             ? '请把最适合转化的主视觉方向，延展策划成 3 套高性价比商业广告视频方案（优先使用我的默认视频模型及 Veo 3.1 Lite / Seedance 1.0 Pro Fast / Gemini Omni 1.2 Flash）。'
-                            : 'Extend the strongest visual direction into 3 cost-smart commercial video concepts (preferring my default video model, Veo 3.1 Lite, Seedance 1.0 Pro Fast, or Gemini Omni 1.2 Flash).'
+                            : 'Extend the strongest visual direction into 3 cost-smart commercial video concepts (preferring my default video model, Veo 3.1 Lite, Seedance 1.0 Pro Fast, or Gemini Omni 1.2 Flash).',
+                          'plan',
+                          {
+                            agentMode: 'video',
+                            preferredModel: userDefaultModels.videoModel,
+                          }
                         );
                       }}
                       className="rounded-full border border-[#E2DFD5] bg-white px-3 py-1 text-[11px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:text-[#141413]"
@@ -2753,26 +2857,49 @@ export function VisualAgentBoard({
                                           type="button"
                                           disabled={extractingFrameCardId === card.cardId}
                                           onClick={async () => {
+                                            let nextRefs = attachedRefs;
                                             if (
                                               isRenderedVideo &&
                                               'extractLastFrame' in act &&
                                               act.extractLastFrame &&
                                               renderState.imageUrl
                                             ) {
-                                              await extractLastFrameAndPin(
+                                              const frameUrl = await extractLastFrameAndPin(
                                                 renderState.imageUrl,
                                                 card.cardId
                                               );
+                                              if (frameUrl) {
+                                                nextRefs = [
+                                                  { url: frameUrl, role: 'first_frame' as ReferenceRole },
+                                                  ...attachedRefs.filter((r) => r.url !== frameUrl),
+                                                ].slice(0, MAX_REFERENCES);
+                                              }
                                             } else if (!isRenderedVideo && renderState.imageUrl) {
-                                              addAttachedRef(
-                                                renderState.imageUrl,
-                                                act.mode === 'video' ? 'first_frame' : 'subject'
-                                              );
+                                              const role: ReferenceRole =
+                                                act.mode === 'video' ? 'first_frame' : 'subject';
+                                              addAttachedRef(renderState.imageUrl, role);
+                                              if (!attachedRefs.some((r) => r.url === renderState.imageUrl)) {
+                                                nextRefs = [
+                                                  ...attachedRefs,
+                                                  { url: renderState.imageUrl, role },
+                                                ].slice(0, MAX_REFERENCES);
+                                              }
                                             }
                                             setSelectedCard(card);
                                             setAgentMode(act.mode);
                                             setPreferredModel(act.model);
-                                            void dispatchMission(act.prompt, 'plan');
+                                            void dispatchMission(act.prompt, 'plan', {
+                                              agentMode: act.mode,
+                                              preferredModel: act.model,
+                                              attachedImageUrls: nextRefs.map((r) => r.url),
+                                              attachedReferences: nextRefs,
+                                              selectedCard: {
+                                                cardId: card.cardId,
+                                                label: card.tag,
+                                                prompt: cardPrompts[card.cardId] || card.prompt,
+                                                aspectRatio: card.aspectRatio,
+                                              },
+                                            });
                                           }}
                                           className="rounded-full border border-[#E2DFD5] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-[#141413] hover:text-[#FACC15] disabled:opacity-50"
                                         >
@@ -2996,7 +3123,16 @@ export function VisualAgentBoard({
                                           const convertPrompt = isZh
                                             ? `请将方案「${card.title}」（${card.cardId}）从静态图片改写为适合 ${activeModelDef.name}（${activeDuration || activeModelDef.defaultDurationSec || 5}秒 · ${activeResolution} · ${card.aspectRatio}）的视频脚本提示词。保留商品主体、构图与品牌色彩，运镜采用${motionText}，写出带时间轴的镜头动作、物理细节与原生音效；其余方案卡片保持不变。`
                                             : `Convert concept "${card.title}" (${card.cardId}) from a static image into a timed video prompt for ${activeModelDef.name} (${activeDuration || activeModelDef.defaultDurationSec || 5}s, ${activeResolution}, ${card.aspectRatio}). Preserve the exact product subject, framing, and brand palette, use ${motionText}, and write beat-by-beat motion + physics + foley cues. Keep the other concept cards unchanged.`;
-                                          void dispatchMission(convertPrompt);
+                                          void dispatchMission(convertPrompt, 'plan', {
+                                            agentMode: 'video',
+                                            preferredModel: activeModelDef.id,
+                                            selectedCard: {
+                                              cardId: card.cardId,
+                                              label: card.tag,
+                                              prompt: cardPrompts[card.cardId] || card.prompt,
+                                              aspectRatio: card.aspectRatio,
+                                            },
+                                          });
                                         }}
                                         className="inline-flex items-center gap-1 rounded-lg bg-[#141413] px-3 py-1 text-[10.5px] font-bold text-[#FACC15] hover:bg-[#2A2A26]"
                                       >
@@ -3183,6 +3319,11 @@ export function VisualAgentBoard({
                                   aria-label="Model selector"
                                   className="max-w-[168px] truncate rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#141413] focus:border-[#141413] focus:outline-none"
                                 >
+                                  {paused.includes(activeModelDef.id) && (
+                                    <option value={activeModelDef.id} disabled>
+                                      {activeModelDef.name} (Paused)
+                                    </option>
+                                  )}
                                   <optgroup label={v3s.imageModelsGroup}>
                                     {imageModels.map((m) => (
                                       <option key={m.id} value={m.id}>
@@ -3389,17 +3530,6 @@ export function VisualAgentBoard({
                       <p className="mt-0.5 text-[11px] text-[#666259]">{ui.refsSub}</p>
                     </div>
                     <div>
-                      <input
-                        ref={refUploadInputRef}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files?.length) handleUploadFiles(e.target.files);
-                          e.target.value = '';
-                        }}
-                      />
                       <button
                         type="button"
                         onClick={() => refUploadInputRef.current?.click()}

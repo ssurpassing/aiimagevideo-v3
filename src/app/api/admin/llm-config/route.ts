@@ -4,6 +4,7 @@ import { getAdvisorLanguageModel } from '@/lib/ai/provider';
 import { checkAdminAccess, maskSecret } from '@/lib/auth/admin-guard';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { config } from '@/lib/db/schema';
+import { assertSafeHttpsPublicUrl } from '@/lib/security/ssrf';
 
 export async function GET(req: Request) {
   const access = await checkAdminAccess(req);
@@ -35,7 +36,20 @@ export async function POST(req: Request) {
   const db = getDb();
   const updates: Array<[string, string]> = [];
   if (body.providerType) updates.push(['backend_agent_provider_type', body.providerType]);
-  if (body.baseUrl !== undefined) updates.push(['backend_agent_base_url', body.baseUrl.trim()]);
+  if (body.baseUrl !== undefined) {
+    const cleanBase = body.baseUrl.trim();
+    if (cleanBase) {
+      try {
+        await assertSafeHttpsPublicUrl(cleanBase);
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : 'Invalid HTTPS baseUrl' },
+          { status: 400 }
+        );
+      }
+    }
+    updates.push(['backend_agent_base_url', cleanBase]);
+  }
   if (body.model !== undefined) updates.push(['backend_agent_model', body.model.trim()]);
   if (body.apiKey && !body.apiKey.includes('••••')) {
     const cleanKey = body.apiKey.replace(/^['"]+|['"]+$/g, '').trim();

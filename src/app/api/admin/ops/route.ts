@@ -20,11 +20,14 @@ export async function GET(req: Request) {
   try {
     await ensureOps();
     const params = new URL(req.url).searchParams;
+    const cacheParams = new URLSearchParams(params);
+    cacheParams.delete('fresh');
+    cacheParams.sort();
     const get = () => readOps(params);
     const payload = ['queue', 'user', 'audit'].includes(params.get('mode') || '')
       ? await get()
       : await getSwrCached(
-          'admin:ops:' + params.toString(),
+          'admin:ops:' + cacheParams.toString(),
           { ttlMs: 15000, staleMs: 30000, forceFresh: params.has('fresh') },
           get,
         );

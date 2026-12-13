@@ -17,7 +17,20 @@ const body = z.object({
   mobile: z.boolean(),
 });
 
+function getClientIp(req: Request): string {
+  const raw =
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-real-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0] ||
+    'unknown';
+  return raw.trim().slice(0, 64) || 'unknown';
+}
+
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit('visit-ip:' + ip, { maxRequests: 120, windowMs: 60000 }).allowed) {
+    return new Response(null, { status: 429 });
+  }
   const result = body.safeParse(await req.json().catch(() => null));
   if (!result.success) return new Response(null, { status: 400 });
   const { visitor, kind, subject, ref, mobile } = result.data;

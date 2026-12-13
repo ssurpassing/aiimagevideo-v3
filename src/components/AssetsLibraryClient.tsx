@@ -172,15 +172,19 @@ export function AssetsLibraryClient({
       prev && prev.id === item.id ? { ...prev, favorite: nextFav } : prev
     );
     try {
-      await fetch(`/api/assets/${encodeURIComponent(item.id)}`, {
+      const res = await fetch(`/api/assets/${encodeURIComponent(item.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ favorite: nextFav }),
       });
+      if (!res.ok) throw new Error('Failed to update favorite');
     } catch {
       // revert on error
       setAssets((prev) =>
         prev.map((x) => (x.id === item.id ? { ...x, favorite: !nextFav } : x))
+      );
+      setInspectAsset((prev) =>
+        prev && prev.id === item.id ? { ...prev, favorite: !nextFav } : prev
       );
     }
   };
@@ -284,26 +288,7 @@ export function AssetsLibraryClient({
             {a.signInNow}
           </Link>
         </div>
-        {stitchModalOpen && (
-        <VideoStitchModal
-          boardClips={assets
-            .filter((x) => x.mediaType === 'video')
-            .slice(0, 2)
-            .map((x) => ({
-              id: `asset-${x.id}`,
-              url: x.mediaUrl,
-              title: x.title,
-              modelName: x.modelName,
-              durationSec: x.durationSec,
-              source: 'library',
-            }))}
-          onClose={() => setStitchModalOpen(false)}
-          onStitched={() => {
-            void loadAssets();
-          }}
-        />
-      )}
-    </main>
+      </main>
     );
   }
 

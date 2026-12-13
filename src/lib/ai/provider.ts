@@ -2,6 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { getRuntimeConfigs } from '@/lib/db';
+import { assertSafeHttpsPublicUrl } from '@/lib/security/ssrf';
 
 function normalizeAnthropicBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
@@ -48,6 +49,10 @@ export async function getAdvisorLanguageModel() {
 
   if (!apiKey) {
     throw new Error('No LLM API key configured in config table or environment');
+  }
+
+  if (baseUrl) {
+    await assertSafeHttpsPublicUrl(baseUrl);
   }
 
   if (providerType === 'openrouter' || baseUrl.includes('openrouter.ai')) {

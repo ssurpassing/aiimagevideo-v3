@@ -46,10 +46,21 @@ export async function POST(req: Request) {
     .replace(/\.git$/i, '')
     .replace(/^\/+|\/+$/g, '');
   const parts = cleanRepo.split('/');
-  if (parts.length < 2) {
+  if (parts.length !== 2) {
     return Response.json({ error: 'Enter a valid GitHub owner/repo' }, { status: 400 });
   }
   const normalized = `${parts[0]}/${parts[1]}`;
+  if (!/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(normalized) || normalized.includes('..')) {
+    return Response.json({ error: 'Invalid GitHub owner/repo format' }, { status: 400 });
+  }
+  const branch = (body.branch || 'main').trim();
+  const filePath = (body.filePath || 'README.md').trim();
+  if (!/^[a-zA-Z0-9._/-]{1,120}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) {
+    return Response.json({ error: 'Invalid branch name' }, { status: 400 });
+  }
+  if (!/^[a-zA-Z0-9._/-]{1,200}$/.test(filePath) || filePath.includes('..') || filePath.startsWith('/')) {
+    return Response.json({ error: 'Invalid filePath' }, { status: 400 });
+  }
   const db = getDb();
   const id = `src_${crypto.randomBytes(4).toString('hex')}`;
 
@@ -59,9 +70,9 @@ export async function POST(req: Request) {
       id,
       repo: normalized,
       mediaType: body.mediaType === 'video' ? 'video' : 'image',
-      branch: (body.branch || 'main').trim(),
-      filePath: (body.filePath || 'README.md').trim(),
-      displayName: (body.displayName || normalized).trim(),
+      branch,
+      filePath,
+      displayName: (body.displayName || normalized).trim().slice(0, 120),
       enabled: true,
     })
     .onConflictDoNothing();

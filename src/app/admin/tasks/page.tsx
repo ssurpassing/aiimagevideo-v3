@@ -36,20 +36,37 @@ export default function AdminTasksPage() {
 
   const [data, setData] = useState<TasksData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [tab, setTab] = useState<'tasks' | 'boards'>('tasks');
 
   useEffect(() => {
     fetch('/api/admin/tasks')
-      .then((r) => r.json())
-      .then(setData)
+      .then(async (r) => {
+        const payload = await r.json().catch(() => null);
+        if (!r.ok || !payload || !Array.isArray(payload.tasks) || !Array.isArray(payload.boards)) {
+          throw new Error(payload?.error || `HTTP ${r.status}`);
+        }
+        setData(payload);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to load tasks');
+      })
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-xs text-[#666259]">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#CA8A04]" />
         {isZh ? '加载任务与画板数据...' : 'Loading render tasks & boards...'}
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="rounded-3xl border border-rose-200 bg-rose-50 px-6 py-10 text-center text-xs text-rose-700">
+        {error || (isZh ? '加载任务数据失败' : 'Failed to load render tasks')}
       </div>
     );
   }

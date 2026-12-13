@@ -16,9 +16,12 @@ import { listPublishedPlaybooks, VERTICALS } from '@/lib/kb/search';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Explore Inspiration — Curated AI Image & Video Templates | AIImageVideo',
+  title: 'Explore Inspiration — Curated AI Image & Video Templates',
   description:
     'Explore daily curated AI image & 4K video creative inspiration with strategy breakdowns, visual formulas, and one-click Studio remixing.',
+  alternates: {
+    canonical: '/playbooks',
+  },
 };
 
 export default async function PlaybooksPage({
@@ -102,6 +105,7 @@ export default async function PlaybooksPage({
                 className="w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F5] py-2.5 pl-10 pr-4 text-xs text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
               />
               {vertical !== 'all' && <input type="hidden" name="vertical" value={vertical} />}
+              {media !== 'all' && <input type="hidden" name="media" value={media} />}
             </div>
             <button
               type="submit"

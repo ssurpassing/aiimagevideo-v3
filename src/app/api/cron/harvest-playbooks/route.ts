@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { after } from 'next/server';
 import { runAutoCovers } from '@/lib/kb/auto-covers';
 import { getDb } from '@/lib/db';
@@ -28,7 +29,10 @@ function isAuthorizedCron(req: Request): boolean {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) return false;
   const authHeader = req.headers.get('authorization') || '';
-  return authHeader === `Bearer ${cronSecret}`;
+  const expected = `Bearer ${cronSecret}`;
+  const a = crypto.createHash('sha256').update(authHeader).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
 }
 
 export async function GET(req: Request) {

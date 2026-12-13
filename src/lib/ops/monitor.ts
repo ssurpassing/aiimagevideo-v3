@@ -7,16 +7,16 @@ import { localDay, windowFor } from './range';
 import { metrics, refundReceipt } from './metrics';
 
 export const alertSQL = sql`select
- (select count(*) from "order" o where left(o.order_no,6)='v3ord_' and o.status='paid' and o.credits_amount>0 and o.paid_at<now()-interval '5 minutes' and not exists(select 1 from credit c where c.order_no=o.order_no and transaction_type='grant')) uncredited,
+ (select count(*) from "order" o where left(o.order_no,6)='v3ord_' and o.status='paid' and o.credits_amount>0 and coalesce(o.paid_at,o.created_at) at time zone 'UTC'<now()-interval '5 minutes' and not exists(select 1 from credit c where c.order_no=o.order_no and transaction_type='grant')) uncredited,
  (select count(*) from ai_task t where scene='v3-studio' and status='failed' and cost_credits>0 and not ${refundReceipt}) refunds,
- (select count(*) from ai_task where scene='v3-studio' and status in ('pending','processing') and created_at<now()-case when media_type='video' then interval '120 minutes' else interval '30 minutes' end) stalled,
+ (select count(*) from ai_task where scene='v3-studio' and status in ('pending','processing') and created_at at time zone 'UTC'<now()-case when media_type='video' then interval '120 minutes' else interval '30 minutes' end) stalled,
  (select count(*) from v3_system_event where source in ('r2-cleanup','r2-mirror') and created_at>now()-interval '15 minutes') storageErrors,
  (select max(at) from v3_ops_event where kind='cleanup') cleaned,
  (select max(finished_at) from v3_kb_harvest_run where status='completed') harvested,
- (select coalesce(sum(cost_credits),0)/1.1 from ai_task where scene='v3-studio' and status='completed' and created_at>=now()-interval '24 hours') spend,
- (select coalesce(sum(cost_credits),0) from ai_task where scene='v3-studio' and status='completed' and created_at>=now()-interval '48 hours' and created_at<now()-interval '24 hours') prior,
- (select count(*) from ai_task where scene='v3-studio' and status in ('completed','failed') and updated_at>=now()-interval '15 minutes') settled,
- (select count(*) from ai_task where scene='v3-studio' and status='failed' and updated_at>=now()-interval '15 minutes') failed`;
+ (select coalesce(sum(cost_credits),0)/1.1 from ai_task where scene='v3-studio' and status='completed' and created_at at time zone 'UTC'>=now()-interval '24 hours') spend,
+ (select coalesce(sum(cost_credits),0) from ai_task where scene='v3-studio' and status='completed' and created_at at time zone 'UTC'>=now()-interval '48 hours' and created_at at time zone 'UTC'<now()-interval '24 hours') prior,
+ (select count(*) from ai_task where scene='v3-studio' and status in ('completed','failed') and updated_at at time zone 'UTC'>=now()-interval '15 minutes') settled,
+ (select count(*) from ai_task where scene='v3-studio' and status='failed' and updated_at at time zone 'UTC'>=now()-interval '15 minutes') failed`;
 
 type Alerts = Record<string, number>;
 export function changes(previous: Alerts, current: Alerts) {
@@ -111,22 +111,35 @@ export async function monitor() {
     refreshAnalytics(now).catch(() => record('service', 'GA4', null, { ok: false })),
   ]);
   const day = localDay(now - 86400000);
-  if ((await control('dailyDay', '')) !== day) {
-    const data = await metrics(windowFor(new URLSearchParams('period=yesterday')), false);
-    const stats = ((data.stats as Array<Record<string, unknown>>) || []).filter((s) => s.slot == null);
-    await record('daily', day, null, {
-      stats,
-      models: ((data.models as unknown[]) || []).slice(0, 5),
-      flags,
-    });
-    await db.execute(saveSQL('dailyDay', day));
-    const locale = process.env.OPS_DAILY_AI_LOCALE ?? 'zh';
-    if (locale && ['zh', 'en'].includes(locale)) {
-      const { dailyAnalysis } = await import('./daily');
-      await dailyAnalysis(locale).catch(() => record('service', 'AI report', null, { ok: false }));
+  // Atomically claim daily rollup under a transaction advisory lock so rolling/multi-instance deploys never double-run metrics or LLM billing
+  const claimedDaily = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(310054)`);
+    const [cur] = await tx.execute(sql`select value from v3_ops_control where key='dailyDay'`);
+    if (cur?.value === day) return false;
+    await tx.execute(saveSQL('dailyDay', day));
+    return true;
+  });
+  if (claimedDaily) {
+    try {
+      const data = await metrics(windowFor(new URLSearchParams('period=yesterday')), false);
+      const stats = ((data.stats as Array<Record<string, unknown>>) || []).filter((s) => s.slot == null);
+      await record('daily', day, null, {
+        stats,
+        models: ((data.models as unknown[]) || []).slice(0, 5),
+        flags,
+      });
+      const locale = process.env.OPS_DAILY_AI_LOCALE ?? 'zh';
+      if (locale && ['zh', 'en'].includes(locale)) {
+        const { dailyAnalysis } = await import('./daily');
+        await dailyAnalysis(locale).catch(() => record('service', 'AI report', null, { ok: false }));
+      }
+      await db.execute(
+        sql`delete from v3_ops_event where at<now()-interval '210 days' and kind not in ('audit','daily','alert','resolved','registration')`,
+      );
+    } catch (err) {
+      // Release claim on failure so next cycle can retry
+      await db.execute(saveSQL('dailyDay', '')).catch(() => {});
+      throw err;
     }
-    await db.execute(
-      sql`delete from v3_ops_event where at<now()-interval '210 days' and kind not in ('audit','daily','alert','resolved','registration')`,
-    );
   }
 }
