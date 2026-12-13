@@ -68,7 +68,8 @@ export async function mirrorRemoteMediaToR2(
   remoteUrl: string,
   mediaType: 'image' | 'video',
   prefix?: string,
-  fileId?: string
+  fileId?: string,
+  prepareVideo?: (body: Buffer) => Promise<Buffer>
 ): Promise<string> {
   const targetPrefix =
     prefix || (mediaType === 'video' ? 'v3/generated-videos' : 'v3/generated');
@@ -82,7 +83,7 @@ export async function mirrorRemoteMediaToR2(
     });
     if (!buffer.byteLength) throw new Error('Empty media');
 
-    const contentType =
+    const contentType = prepareVideo ? 'video/mp4' :
       rawCt && rawCt !== 'application/octet-stream'
         ? rawCt
         : mediaType === 'video'
@@ -101,7 +102,7 @@ export async function mirrorRemoteMediaToR2(
 
     const key = targetPrefix + '/' + (fileId || crypto.randomUUID()) + '.' + ext;
     const uploaded = await uploadBufferToR2({
-      body: buffer,
+      body: prepareVideo ? await prepareVideo(buffer) : buffer,
       key,
       contentType,
     });

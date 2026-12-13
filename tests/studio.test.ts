@@ -159,7 +159,7 @@ test('R2 cleanup only deletes expired V3 videos', async t => {
 test('Seedance Pro Fast uses the image-only jobs schema at the catalog price', () => {
   const model = 'bytedance/seedance-v1-pro-fast';
   const { def, credits } = normalizeMediaParams(model, { resolution: '720p', durationSec: 5 });
-  assert.equal(credits, 9);
+  assert.equal(credits, 18);
   assert.equal(def.supportsTextToMedia, false);
   const ref = 'https://example.org/image.jpg';
   const { body } = buildKiePayload(def, { userId: 'test', prompt: 'steam', model }, [ref]);

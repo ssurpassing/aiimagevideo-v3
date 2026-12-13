@@ -330,3 +330,30 @@ export async function stitchVideosToR2(params: {
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+// Seedance Fast inherits the input framing and has no aspect_ratio field.
+export async function fitSeedanceVideo(body: Buffer, ratio: string, resolution: string) {
+  const short = resolution === '1080p' ? 1080 : 720;
+  const long = short * 16 / 9;
+  const width = ratio === '16:9' ? long : short;
+  const height = ratio === '9:16' ? long : short;
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aiiv-seedance-'));
+  try {
+    const input = path.join(dir, 'in.mp4');
+    const output = path.join(dir, 'out.mp4');
+    await fs.writeFile(input, body);
+    const info = await probeVideoFile(input);
+    if (info.width === width && info.height === height) return body;
+    const size = width + ':' + height;
+    await execFileAsync('ffmpeg', [
+      '-v', 'error', '-protocol_whitelist', 'file', '-f', 'mov', '-threads', '1', '-i', input,
+      '-map', '0:v:0', '-map', '0:a?', '-filter_threads', '1',
+      '-vf', 'scale=' + size + ':force_original_aspect_ratio=increase,crop=' + size + ',setsar=1',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '18',
+      '-threads', '1', '-c:a', 'aac', '-movflags', '+faststart', output,
+    ], { timeout: FFMPEG_TIMEOUT_MS });
+    return await fs.readFile(output);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}

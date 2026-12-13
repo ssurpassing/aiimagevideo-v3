@@ -1,3 +1,4 @@
+import { fitSeedanceVideo } from '@/lib/media/ffmpeg';
 import { record } from '@/lib/ops/events';
 import { videoExpiry, isExpired } from '@/lib/storage/retention';
 import crypto from 'crypto';
@@ -8,6 +9,7 @@ import { consumeUserCredits, failAndRefund } from '@/lib/billing/credits';
 import { mirrorRemoteMediaToR2 } from '@/lib/storage/r2';
 import { logSystemEvent } from '@/lib/telemetry';
 import {
+  findModel,
   getModelDefinition,
   normalizeMediaParams,
   type MediaType,
@@ -87,281 +89,132 @@ export type SubmitMediaParams = {
   title?: string;
 };
 
+class InvalidMediaParams extends Error {
+  readonly code = 'INVALID_MEDIA_PARAMS';
+}
+
 export function buildKiePayload(
   def: ModelDefinition,
   params: SubmitMediaParams,
   refs: string[],
   callBackUrl?: string
 ): { endpoint: string; body: Record<string, unknown> } {
-  const aspectRatio = params.aspectRatio || def.defaultAspectRatio;
-  const resolution = params.resolution || def.defaultResolution;
-  const duration = params.durationSec || def.defaultDurationSec || 5;
-  const hasRefs = refs.length > 0;
-  const cbField = callBackUrl ? { callBackUrl } : {};
-
-  // Flux Kontext uses its dedicated Kie endpoint
-  if (def.protocol === 'flux-kontext') {
-    return {
-      endpoint: `${KIE_BASE}/flux/kontext/generate`,
-      body: {
-        prompt: params.prompt,
-        model: def.apiModelT2M || 'flux-kontext-pro',
-        aspectRatio,
-        outputFormat: 'png',
-        enableTranslation: true,
-        ...(hasRefs ? { inputImage: refs[0] } : {}),
-        ...cbField,
-      },
-    };
+  const { aspectRatio: aspect_ratio, resolution, durationSec: duration } =
+    normalizeMediaParams(def.id, params);
+  const { prompt } = params;
+  const model = refs.length ? def.apiModelI2M : def.apiModelT2M;
+  if (!model || refs.length > def.maxReferences) {
+    throw new InvalidMediaParams(def.name + ' requires ' + (def.supportsTextToMedia ? 0 : 1) +
+      '–' + def.maxReferences + ' reference images');
   }
-
-  // All modern Kie.ai models run on unified POST /api/v1/jobs/createTask
-  const apiModel =
-    hasRefs && def.apiModelI2M ? def.apiModelI2M : def.apiModelT2M || def.id;
-
-  const input: Record<string, unknown> = {
-    prompt: params.prompt,
+  if (def.promptLimit && (!prompt.trim() || prompt.length > def.promptLimit)) {
+    throw new InvalidMediaParams(def.name + ' prompt must contain 1–' + def.promptLimit + ' characters');
+  }
+  const images = refs.length ? { image_urls: refs } : {};
+  const frames = {
+    ...(refs[0] && { first_frame_url: refs[0] }),
+    ...(refs[1] && { last_frame_url: refs[1] }),
   };
-
-  // --- Model-specific verified Kie.ai JSON schemas ---
-  if (def.id === 'veo-3-1') {
-    // Veo 3.1 Lite (veo3_fast & veo3 discontinued 2026-12-09)
-    const allowedDur = [4, 6, 8].includes(duration) ? duration : 8;
-    const veoRes = ['720p', '1080p', '4k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '720p';
-    input.model = 'veo3_lite';
-    input.aspect_ratio = aspectRatio === '9:16' ? '9:16' : '16:9';
-    input.resolution = veoRes;
-    input.duration = allowedDur;
-    input.generation_type = hasRefs
-      ? 'FIRST_AND_LAST_FRAMES_2_VIDEO'
-      : 'TEXT_2_VIDEO';
-    input.enable_translation = true;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 2);
-    }
-  } else if (def.id === 'nano-banana-3' || def.id === 'nano-banana-2-1' || def.id === 'nano-banana-pro') {
-    input.aspect_ratio = aspectRatio;
-    input.resolution = resolution.toUpperCase();
-    input.output_format = 'png';
-    if (def.id === 'nano-banana-3') {
-      input.background = 'auto';
-      input.image_input = hasRefs ? refs.slice(0, 14) : [];
-    } else if (hasRefs) {
-      input.image_input = refs.slice(0, 8);
-    }
-  } else if (def.id === 'seedream/5-5') {
-    const validRatio = ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '21:9'].includes(aspectRatio)
-      ? aspectRatio
-      : '3:4';
-    input.aspect_ratio = validRatio;
-    input.size = ['1K', '1.5K', '2K', '3K'].includes(resolution.toUpperCase())
-      ? resolution.toUpperCase()
-      : '2K';
-    input.output_format = 'png';
-    input.background = 'auto';
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 10);
-    }
-  } else if (def.id === 'gpt-image-2-6/flare') {
-    input.aspect_ratio = aspectRatio;
-    input.resolution = ['1K', '2K', '4K'].includes(resolution.toUpperCase())
-      ? resolution.toUpperCase()
-      : '2K';
-    input.quality = 'medium';
-    input.background = 'auto';
-    input.output_format = 'png';
-    if (hasRefs) {
-      input.input_urls = refs.slice(0, 16);
-    }
-  } else if (def.id === 'gpt-image-2-6/economy') {
-    const ecoRatio = ['1:1', '16:9', '9:16', '3:2', '2:3', '21:9', '4:3'].includes(aspectRatio)
-      ? aspectRatio
-      : 'auto';
-    input.aspect_ratio = ecoRatio;
-    input.background = 'auto';
-    input.output_format = 'png';
-    if (hasRefs) {
-      input.input_urls = refs.slice(0, 16);
-    }
-  } else if (def.id === 'kling-4-0/image') {
-    input.aspect_ratio = aspectRatio;
-    input.resolution = ['2k', '4k', '8k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '2k';
-    input.mode = 'default';
-    input.count = 1;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 10);
-    }
-  } else if (def.id === 'grok-imagine-image-2-0') {
-    const grokRatio = ['1:1', '2:3', '3:2', '16:9', '9:16'].includes(aspectRatio)
-      ? aspectRatio
-      : '16:9';
-    input.aspect_ratio = grokRatio;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 5);
-    }
-  } else if (def.id === 'qwen3/pro') {
-    const qwenSize = ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'].includes(aspectRatio)
-      ? aspectRatio
-      : '3:4';
-    input.image_size = qwenSize;
-    input.resolution = resolution.toUpperCase() === '1K' ? '1K' : '2K';
-    input.output_format = 'png';
-    input.prompt_extend = true;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 3);
-    }
-  } else if (def.id === 'happywan/video') {
-    const hwRes = ['480P', '720P', '1080P'].includes(resolution.toUpperCase())
-      ? resolution.toUpperCase()
-      : '1080P';
-    input.resolution = hwRes;
-    input.aspect_ratio = ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'].includes(aspectRatio)
-      ? aspectRatio
-      : 'adaptive';
-    input.duration = Math.max(2, Math.min(45, Math.round(duration)));
-    input.audio = true;
-    input.output_format = 'mp4';
-    if (hasRefs) {
-      // first_frame_url/last_frame_url are mutually exclusive with reference_image_urls
-      const hasFirstRole = params.referenceRoles?.some(
-        (r) => r.role === 'first_frame' || r.role === 'last_frame'
-      );
-      if (hasFirstRole || refs.length <= 2) {
-        input.first_frame_url = refs[0];
-        if (refs[1]) input.last_frame_url = refs[1];
-      } else {
-        input.reference_image_urls = refs.slice(0, 10);
+  const frameRoles = params.referenceRoles?.filter(r =>
+    refs.includes(r.url) && (r.role === 'first_frame' || r.role === 'last_frame')) ?? [];
+  const usesFrames = frameRoles.length > 0;
+  const lastOnly = refs.length === 1 && frameRoles[0]?.role === 'last_frame';
+  if (lastOnly && def.mediaType === 'video' &&
+    !['happywan/video', 'minimax-h3/text-to-video', 'kling-4.0/keyframe-to-video'].includes(def.id))
+    throw new InvalidMediaParams(def.name + ' requires a first frame before the last frame');
+  const endpoints = lastOnly ? { last_frame_url: refs[0] } : frames;
+  const video = { prompt, duration, resolution, aspect_ratio };
+  const art = { prompt, aspect_ratio, output_format: 'png' };
+  function input() {
+    switch (def.id) {
+      case 'nano-banana-3':
+      case 'nano-banana-2-1':
+      case 'nano-banana-pro':
+        return { ...art, resolution, ...(refs.length && { image_input: refs }) };
+      case 'seedream/5-5':
+      case 'seedream/5-flash':
+        return { ...art, size: resolution, ...images };
+      case 'gpt-image-2-6/flare':
+      case 'gpt-image-2-6/economy':
+        return { ...art, ...(refs.length && { input_urls: refs }),
+          ...(def.id.endsWith('/flare') && { resolution, quality: 'medium' }) };
+      case 'kling-4-0/image':
+        return { prompt, aspect_ratio, resolution, ...images };
+      case 'minimax-h3/image':
+      case 'flux-3/klein':
+        return { ...art, resolution, ...images };
+      case 'flux-kontext-pro':
+        return { ...art, model: 'flux-kontext-pro', enable_translation: true,
+          ...(refs.length && { input_image: refs[0] }) };
+      case 'grok-imagine-image-2-0':
+        return { prompt, aspect_ratio, ...images };
+      case 'qwen3/pro':
+        return { prompt, image_size: aspect_ratio, resolution, output_format: 'png', ...images };
+      case 'ideogram/v3-text-to-image': {
+        const sizes: Record<string, string> = {
+          '1:1': 'square_hd', '3:4': 'portrait_4_3', '9:16': 'portrait_16_9',
+          '4:3': 'landscape_4_3', '16:9': 'landscape_16_9',
+        };
+        return { prompt, rendering_speed: resolution, image_size: sizes[aspect_ratio],
+          ...(refs.length && { image_url: refs[0] }) };
       }
-    }
-  } else if (def.id === 'kling-4.0/keyframe-to-video') {
-    input.duration = Math.max(3, Math.min(30, Math.round(duration)));
-    input.resolution = ['720p', '1080p', '4k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '1080p';
-    input.dynamic_range = 'sdr';
-    input.aspect_ratio = aspectRatio;
-    if (hasRefs) {
-      input.first_frame_url = refs[0];
-      if (refs[1]) input.last_frame_url = refs[1];
-    }
-  } else if (def.id === 'kling-4.0/reference-to-video') {
-    input.duration = Math.max(3, Math.min(30, Math.round(duration)));
-    input.resolution = ['720p', '1080p', '4k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '1080p';
-    input.dynamic_range = 'sdr';
-    input.aspect_ratio = aspectRatio;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 10);
-    }
-  } else if (def.id === 'kling-3.0-omni') {
-    input.duration = Math.max(3, Math.min(15, Math.round(duration)));
-    input.resolution = ['720p', '1080p', '4k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '1080p';
-    input.audio = true;
-    if (hasRefs) {
-      input.image_urls = refs.slice(0, 2);
-      input.aspect_ratio = 'auto';
-    } else {
-      input.aspect_ratio = ['16:9', '9:16', '1:1'].includes(aspectRatio)
-        ? aspectRatio
-        : '16:9';
-    }
-  } else if (def.id === 'google/gemini-omni-flash-1-2') {
-    input.duration = Math.max(3, Math.min(15, Math.round(duration)));
-    input.resolution = ['360p', '720p', '1080p', '4k'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '720p';
-    input.aspect_ratio = aspectRatio === '9:16' ? '9:16' : '16:9';
-    if (hasRefs) {
-      const hasFirstRole = params.referenceRoles?.some(
-        (r) => r.role === 'first_frame' || r.role === 'last_frame'
-      );
-      if (hasFirstRole) {
-        input.first_frame_url = refs[0];
-        if (refs[1]) {
-          input.last_frame_url = refs[1];
-          input.duration = Math.min(10, Number(input.duration));
+      case 'recraft/remove-background':
+        return { image: refs[0] };
+      case 'topaz/image-upscale':
+        return { image_url: refs[0], upscale_factor: resolution[0] };
+      case 'veo-3-1': {
+        const reference = refs.length > 2 || (!usesFrames && refs.length > 0 && duration === 8);
+        if (reference && duration !== 8) throw new InvalidMediaParams('Veo reference mode requires 8 seconds');
+        return { ...video, model: 'veo3_lite', ...images, generation_type:
+          reference ? 'REFERENCE_2_VIDEO' : refs.length ? 'FIRST_AND_LAST_FRAMES_2_VIDEO' : 'TEXT_2_VIDEO' };
+      }
+      case 'happywan/video':
+      case 'wan/3-0-video':
+      case 'google/gemini-omni-flash-1-2': {
+        const omni = def.id === 'google/gemini-omni-flash-1-2';
+        if (usesFrames) {
+          if (refs.length > 2 || (omni && refs.length === 2 && duration! > 10))
+            throw new InvalidMediaParams('Invalid first/last frame count or duration');
+          return { ...video, ...endpoints };
         }
-      } else {
-        input.image_urls = refs.slice(0, 6);
+        return { ...video, ...(omni ? images : refs.length && { reference_image_urls: refs }) };
       }
-    }
-  } else if (def.id === 'grok-imagine-video-1-5-preview') {
-    input.duration = Math.max(1, Math.min(15, Math.round(duration)));
-    input.resolution = ['480p', '720p', '1080p'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '720p';
-    input.aspect_ratio = aspectRatio;
-    input.enable_audio = true;
-    if (hasRefs) {
-      input.image_urls = [refs[0]];
-    }
-  } else if (def.id === 'ltx/2-5-fast') {
-    const ltxRes = ['720p', '1080p', '1440p'].includes(resolution.toLowerCase())
-      ? resolution.toLowerCase()
-      : '1080p';
-    const maxDur = ltxRes === '1440p' ? 10 : 20;
-    const validDurs = [6, 8, 10, 12, 14, 16, 18, 20].filter((d) => d <= maxDur);
-    const chosenDur = validDurs.includes(duration)
-      ? duration
-      : validDurs[validDurs.length - 1];
-    input.resolution = ltxRes;
-    input.duration = chosenDur;
-    input.fps = 24;
-    if (hasRefs) {
-      input.image_url = refs[0];
-    } else {
-      input.aspect_ratio = ['16:9', '9:16', '1:1', '3:2', '2:3'].includes(aspectRatio)
-        ? aspectRatio
-        : '16:9';
-    }
-  } else if (def.mediaType === 'image') {
-    // Remaining standard image jobs (flux-3/klein, ideogram, recraft, topaz)
-    input.aspect_ratio = aspectRatio;
-    if (def.id.startsWith('flux-')) {
-      input.resolution = resolution.toUpperCase();
-      input.output_format = 'png';
-    }
-    if (def.id === 'topaz/image-upscale') {
-      input.upscale_factor = resolution.toUpperCase() === '4K' ? '4' : '2';
-    }
-    if (hasRefs && def.supportsImageToMedia) {
-      if (def.id === 'recraft/remove-background' || def.id === 'topaz/image-upscale') {
-        input.image = refs[0];
-        input.image_url = refs[0];
-      } else {
-        input.image_input = refs;
-        input.image_urls = refs;
+      case 'kling-4.0/reference-to-video':
+        return { ...video, ...images };
+      case 'kling-4.0/keyframe-to-video': {
+        if (!refs.length) return video;
+        if (refs.length > duration! + 1) throw new InvalidMediaParams('Too many keyframes for this duration');
+        // Explicit last frame is sorted second by submitMediaTask.
+        const hasLast = frameRoles.some(r => r.role === 'last_frame');
+        const middle = hasLast ? refs.slice(2) : refs.slice(1, -1);
+        return { prompt, duration, resolution, ...endpoints,
+          ...(middle.length && { keyframe_urls: middle, last_frame_url: hasLast ? refs[1] : refs.at(-1) }) };
       }
-    }
-  } else if (def.id === 'bytedance/seedance-v1-pro-fast') {
-    input.image_url = refs[0];
-    input.resolution = resolution.toLowerCase();
-    input.duration = String(duration);
-  } else {
-    // Remaining standard video jobs (wan/3-0-video, minimax-h3, pixverse-v6-max)
-    input.aspect_ratio = aspectRatio;
-    input.resolution = resolution.toLowerCase();
-    input.duration = String(duration);
-    if (hasRefs && def.supportsImageToMedia) {
-      input.image_urls = refs;
-      input.image_url = refs[0];
+      case 'kling-4.0/flash-keyframe-to-video':
+        return refs.length ? { prompt, duration, resolution, ...frames } : video;
+      case 'kling/v3-turbo':
+        return { prompt, resolution, duration: String(duration), ...(refs.length ? images : { aspect_ratio }) };
+      case 'kling-3.0-omni':
+        return { ...video, audio: true, ...images, aspect_ratio: refs.length ? 'auto' : aspect_ratio };
+      case 'minimax-h3/text-to-video':
+        return refs.length ? { prompt, duration, resolution, ...endpoints } : video;
+      case 'grok-imagine-video-1-5-preview':
+        return { ...video, ...images };
+      case 'ltx/2-5-fast':
+        return { prompt, duration, resolution, fps: 24,
+          ...(refs.length ? { image_url: refs[0] } : { aspect_ratio }) };
+      case 'bytedance/seedance-v1-pro-fast':
+        return { prompt, image_url: refs[0], duration: String(duration), resolution };
+      case 'pixverse-v6-max/text-to-video':
+        return { prompt, duration, quality: resolution, generate_audio_switch: false,
+          ...(refs.length ? images : { aspect_ratio }) };
+      default:
+        throw new InvalidMediaParams('Unsupported Kie model');
     }
   }
-
   return {
-    endpoint: `${KIE_BASE}/jobs/createTask`,
-    body: {
-      model: apiModel,
-      ...cbField,
-      input,
-    },
+    endpoint: KIE_BASE + '/jobs/createTask',
+    body: { model, input: input(), ...(callBackUrl && { callBackUrl }) },
   };
 }
 
@@ -372,12 +225,8 @@ export async function submitMediaTask(params: SubmitMediaParams) {
     throw new Error('KIE_API_KEY is not configured in Admin Settings');
   }
 
-  const norm = normalizeMediaParams(params.model, {
-    aspectRatio: params.aspectRatio,
-    resolution: params.resolution,
-    durationSec: params.durationSec,
-  });
-  const def = norm.def;
+  const def = findModel(params.model);
+  if (!def) throw new InvalidMediaParams('Unknown model');
   if (configs['ops_pause_' + def.id] === '1') throw new Error('Model temporarily paused');
   const validRoleRefs = Array.isArray(params.referenceRoles)
     ? params.referenceRoles.filter(
@@ -405,9 +254,17 @@ export async function submitMediaTask(params: SubmitMediaParams) {
   );
 
   if (!def.supportsTextToMedia && refs.length === 0) {
-    throw new Error(`${def.name} requires a reference photo uploaded to the board first.`);
+    throw new InvalidMediaParams(`${def.name} requires a reference photo uploaded to the board first.`);
   }
 
+  const usesFrames = validRoleRefs.some(r => r.role === 'first_frame' || r.role === 'last_frame');
+  const norm = normalizeMediaParams(def.id, { ...params, referenceCount: refs.length, usesFrames });
+  if (params.resolution && norm.resolution.toLowerCase() !== params.resolution.toLowerCase()) {
+    throw new InvalidMediaParams(def.name + ' supports ' + def.resolutions.join(', '));
+  }
+  if (params.durationSec && def.mediaType === 'video' && norm.durationSec !== params.durationSec) {
+    throw new InvalidMediaParams(def.name + ' does not support this duration with the selected settings');
+  }
   const aspectRatio = norm.aspectRatio;
   const resolution = norm.resolution;
   const durationSec = norm.durationSec;
@@ -415,6 +272,7 @@ export async function submitMediaTask(params: SubmitMediaParams) {
 
   const normalizedParams: SubmitMediaParams = {
     ...params,
+    referenceRoles: validRoleRefs,
     model: def.id,
     aspectRatio,
     resolution,
@@ -422,6 +280,8 @@ export async function submitMediaTask(params: SubmitMediaParams) {
   };
 
   const internalTaskId = crypto.randomUUID();
+  const callBackUrl = await buildKieCallbackUrl(internalTaskId);
+  const { endpoint, body } = buildKiePayload(def, normalizedParams, refs, callBackUrl);
   const db = getDb();
   await db.transaction(async (tx) => {
     const debit = await consumeUserCredits({
@@ -474,14 +334,8 @@ export async function submitMediaTask(params: SubmitMediaParams) {
     });
   });
 
-  let endpoint = `${KIE_BASE}/jobs/createTask`;
   const startedAt = Date.now();
   try {
-    const callBackUrl = await buildKieCallbackUrl(internalTaskId);
-    const built = buildKiePayload(def, normalizedParams, refs, callBackUrl);
-    endpoint = built.endpoint;
-    const body = built.body;
-
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -600,6 +454,7 @@ function extractResultUrlsFromRecord(data: Record<string, unknown>): string[] {
     if (typeof val === 'object') {
       const rec = val as Record<string, unknown>;
       for (const k of [
+        'data',
         'resultUrls',
         'result_urls',
         'images',
@@ -645,9 +500,13 @@ function storeTaskMedia(task: typeof aiTask.$inferSelect, mediaType: MediaType, 
   async function copy() {
     const expiresAt = mediaType === 'video' ? await videoExpiry(task.userId) : undefined;
     const prefix = expiresAt ? 'v3/retained/' + Date.parse(expiresAt) : 'v3/generated';
+    const opts = safeJsonParse<{ aspectRatio?: string; resolution?: string }>(task.options, {});
+    const prepare = task.model === 'bytedance/seedance-v1-pro-fast' && opts.aspectRatio
+      ? (body: Buffer) => fitSeedanceVideo(body, opts.aspectRatio!, opts.resolution ?? '720p')
+      : undefined;
     const finalUrls: string[] = [];
     for (const url of urls.slice(0, 2)) {
-      finalUrls.push(await mirrorRemoteMediaToR2(url, mediaType, prefix, task.id + '-' + finalUrls.length));
+      finalUrls.push(await mirrorRemoteMediaToR2(url, mediaType, prefix, task.id + '-' + finalUrls.length, prepare));
     }
     return { expiresAt, finalUrls };
   }

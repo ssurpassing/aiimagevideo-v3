@@ -14,7 +14,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getAdvisorLanguageModel } from '@/lib/ai/provider';
 import {
   MODEL_COUNTS,
-  estimateModelCredits,
+  getAllowedDurationsForModel,
   getModelDefinition,
   listModelsByType,
   normalizeMediaParams,
@@ -57,9 +57,9 @@ You have 7 autonomous tools spanning BOTH Image and Video creation as well as li
        - Only default to **3** distinct \`conceptCards\` when the user does NOT specify a count (e.g., "帮我策划茶具上新视觉").
      - **Strict Real-Subject Fidelity Rule**: Whenever the user shares a brand name, product, or website URL (and \`analyze_webpage\` reads it), **EVERY concept card MUST promote that exact product, brand, or SaaS website** (e.g., if the URL is an AI web studio SaaS, craft SaaS hero visuals / Bento feature posters / UI product showcases for that exact website). **NEVER** invent an unrelated placeholder product (like a "magnetic power bank" or "ceramic mug")!
      - **Cost-Smart Model Selection Rule**: By default, pick high-value affordable models so users get great output without burning huge credits:
-       - For **Images**: prefer \`nano-banana-3\` (7cr), \`flux-3/klein\` (3cr), \`seedream/5-5\` (7cr), or \`gpt-image-2-6/flare\` (11cr).
-       - For **Videos**: prefer \`veo-3-1\` (17cr), \`bytedance/seedance-v1-pro-fast\` (9cr, requires a reference image), \`google/gemini-omni-flash-1-2\` (22cr), or \`pixverse-v6-max/text-to-video\` (27cr).
-       - **DO NOT** pick premium high-cost video models (\`kling-4.0/*\` 158cr+, \`happywan/video\` 110cr+, \`kling-3.0-omni\` 112cr+) unless the user explicitly asks for them or has set one as their preferred default model!
+       - For **Images**: prefer \`nano-banana-3\`, \`flux-3/klein\`, \`seedream/5-5\`, or \`gpt-image-2-6/flare\`.
+       - For **Videos**: prefer \`veo-3-1\`, \`bytedance/seedance-v1-pro-fast\` (requires a reference image), \`google/gemini-omni-flash-1-2\`, or \`pixverse-v6-max/text-to-video\`.
+       - **DO NOT** pick premium high-cost video models (\`kling-4.0/*\`, \`happywan/video\`, \`kling-3.0-omni\`) unless the user explicitly asks for them or has set one as their preferred default model!
   3. Write a warm, human, conversational response in the user's language (displayed in the left-side AI Creative Director chat pane): briefly introduce the exact concepts you placed on the right-side canvas in plain human language (NO raw prompt code dumps!), then ask 1 helpful follow-up question guiding the user on what to render or refine next (e.g., uploading a product photo, tweaking style, or rendering their favorite card).
 - **Mode B — Pure Research, Competitor Analysis, Strategy Q&A, or Model Comparison**:
   - When the user asks to analyze a trend, compare models, audit a competitor URL, or brainstorm ideas *before* building a board:
@@ -109,6 +109,7 @@ function extractHexCodes(text: string): string[] {
 }
 
 function buildKbSynthesizedBoard(params: {
+  referenceOptions: { referenceCount: number; usesFrames: boolean };
   userQuery: string;
   playbooks: Awaited<ReturnType<typeof searchPlaybooksForRag>>;
   preferredModel: string;
@@ -146,7 +147,8 @@ function buildKbSynthesizedBoard(params: {
     aspectRatio: string,
     prompt: string
   ) => {
-    const md = getModelDefinition(modelId);
+    const normalized = normalizeMediaParams(modelId, { ...params.referenceOptions, aspectRatio });
+    const md = normalized.def;
     return {
       cardId,
       tag,
@@ -154,10 +156,10 @@ function buildKbSynthesizedBoard(params: {
       rationale,
       mediaType: md.mediaType,
       model: md.id,
-      aspectRatio: aspectRatio || md.defaultAspectRatio,
+      aspectRatio: normalized.aspectRatio,
       resolution: md.defaultResolution,
-      durationSec: md.defaultDurationSec,
-      estimatedCredits: estimateModelCredits(md.id, md.defaultResolution, md.defaultDurationSec),
+      durationSec: normalized.durationSec,
+      estimatedCredits: normalized.credits,
       prompt,
     };
   };
@@ -360,6 +362,10 @@ export async function POST(req: Request) {
           : []),
       ])
     );
+    const referenceOptions = {
+      referenceCount: attachedImageUrls.length,
+      usesFrames: attachedReferences.some(r => r.role === 'first_frame' || r.role === 'last_frame'),
+    };
     const lastUserText = extractLastUserText(messages);
 
     const userDefaultImage = body.userDefaultModels?.imageModel
@@ -369,6 +375,9 @@ export async function POST(req: Request) {
       ? available(body.userDefaultModels.videoModel).id
       : 'veo-3-1';
 
+    const activeModels = listModelsByType('all').filter(enabled);
+    const modelSchema = z.enum(activeModels.map(m => m.id) as [string, ...string[]]);
+    const durationSchema = z.coerce.number().int().positive().optional();
     const promoted = listModelsByType('all').filter(m=>enabled(m)&&m.defaultCredits<110&&configPolicy['ops_feature_'+m.id]==='1');
     let contextBlock = `\n\n## Active Workspace Defaults\n- Optional featured models (respect user choices first): ${promoted.map(m=>m.id).join(", ")}\n- Unavailable models: ${listModelsByType("all").filter(m=>!enabled(m)).map(m=>m.id).join(", ")}\n- Preferred Active Model: ${preferredModel} (${getModelDefinition(preferredModel).mediaType})\n- User Saved Default Image Model: ${userDefaultImage}\n- User Saved Default Video Model: ${userDefaultVideo}\n- Preferred Output Modality: ${agentMode}\n- UI Locale: ${body.locale || 'en'}`;
 
@@ -401,6 +410,8 @@ export async function POST(req: Request) {
       contextBlock += `\n\n## User Selected Specific Board Card to Refine\n- Card ID: ${body.selectedCard.cardId}\n- Card Label: ${body.selectedCard.label}\n- Current Ratio: ${body.selectedCard.aspectRatio}\n- Current Prompt:\n${body.selectedCard.prompt}`;
     }
 
+    contextBlock += '\nUse only these active IDs. Each row lists model, default resolution, seconds and maximum image references. * requires an image. For other settings call recommend_models.\n' +
+      activeModels.map(m => [m.id, m.defaultResolution, m.defaultDurationSec ?? '-', m.maxReferences + (m.supportsTextToMedia ? '' : '*')].join(' ')).join('\n');
     if (attachedReferences.length > 0) {
       contextBlock += `\n\n## User Reference Photos Pinned on Board (Honor Each Designated Role)\n${attachedReferences
         .map((r, i) => `- Ref ${i + 1} [Role: ${r.role}]: ${r.url}`)
@@ -550,14 +561,21 @@ export async function POST(req: Request) {
           }
           return {
             total: list.length,
-            models: list.slice(0, 16).map((m) => ({
+            models: list.map((m) => ({
               id: m.id,
               name: m.name,
               vendor: m.vendor,
               mediaType: m.mediaType,
-              credits: m.defaultCredits,
+              credits: normalizeMediaParams(m.id, referenceOptions).credits,
+              aspectRatios: referenceOptions.referenceCount && m.followsInputRatio ? ['auto'] : m.aspectRatios,
+              maxDurationByResolution: m.maxDurationByResolution,
+              maxReferences: m.maxReferences,
+              requiresReference: !m.supportsTextToMedia,
+              promptLimit: m.promptLimit,
               resolutions: m.resolutions,
-              durations: m.durations,
+              durations: m.durations && getAllowedDurationsForModel(m, m.defaultResolution,
+                referenceOptions.referenceCount, referenceOptions.usesFrames),
+              followsInputRatio: m.followsInputRatio,
               bestFor: m.bestFor,
             })),
           };
@@ -592,10 +610,10 @@ export async function POST(req: Request) {
                 title: z.string(),
                 rationale: z.string(),
                 mediaType: z.enum(['image', 'video']).optional(),
-                model: z.string().default('nano-banana-3'),
-                aspectRatio: z.string().default('4:5'),
-                resolution: z.string().default('2K'),
-                durationSec: z.number().optional(),
+                model: modelSchema.optional(),
+                aspectRatio: z.string().optional(),
+                resolution: z.string().optional(),
+                durationSec: durationSchema,
                 prompt: z.string(),
               })
             )
@@ -605,7 +623,11 @@ export async function POST(req: Request) {
         execute: async (boardInput) => {
           toolCallsCount++;
           const enrichedCards = boardInput.conceptCards.map((c, idx) => {
-            const norm = normalizeMediaParams(available(c.model).id, {
+            const type = c.mediaType ?? agentMode;
+            const fallback = type === 'video' ? userDefaultVideo : userDefaultImage;
+            const chosen = getModelDefinition(c.model || preferredModel);
+            const norm = normalizeMediaParams(available((!c.model || c.mediaType) && chosen.mediaType !== type ? fallback : chosen.id).id, {
+              ...referenceOptions,
               aspectRatio: c.aspectRatio,
               resolution: c.resolution,
               durationSec: c.durationSec,
@@ -652,11 +674,11 @@ export async function POST(req: Request) {
           `Render a real Image or Video directly into a Concept Card on the board using any model from our ${MODEL_COUNTS.total}-model flagship catalog. Call AT MOST ONCE per turn only when the user explicitly requests immediate rendering.`,
         inputSchema: z.object({
           cardId: z.string().optional(),
-          prompt: z.string().min(10),
-          model: z.string().optional(),
+          prompt: z.string().min(1),
+          model: modelSchema.optional(),
           aspectRatio: z.string().optional(),
           resolution: z.string().optional(),
-          durationSec: z.number().optional(),
+          durationSec: durationSchema,
           referenceImageUrls: z.array(z.string()).optional(),
         }),
         execute: async ({
@@ -669,7 +691,9 @@ export async function POST(req: Request) {
           referenceImageUrls,
         }) => {
           toolCallsCount++;
-          const resolvedModel = getModelDefinition(chosenModel || preferredModel);
+          const selected = getModelDefinition(preferredModel);
+          const defaultId = agentMode === 'video' ? userDefaultVideo : userDefaultImage;
+          const resolvedModel = getModelDefinition(chosenModel || (selected.mediaType === agentMode ? preferredModel : defaultId));
           if (!user) {
             return {
               status: 'requires_auth' as const,
@@ -689,10 +713,9 @@ export async function POST(req: Request) {
               aspectRatio: aspectRatio || resolvedModel.defaultAspectRatio,
               resolution: resolution || resolvedModel.defaultResolution,
               durationSec,
-              referenceImageUrls:
-                referenceImageUrls && referenceImageUrls.length > 0
-                  ? referenceImageUrls
-                  : attachedImageUrls,
+              referenceImageUrls: referenceImageUrls?.length ? referenceImageUrls : attachedImageUrls,
+              referenceRoles: attachedReferences.filter(r =>
+                !referenceImageUrls?.length || referenceImageUrls.includes(r.url)),
               cardId: cardId || 'dir-a',
               sessionId,
             });
@@ -829,6 +852,7 @@ export async function POST(req: Request) {
           });
 
           const synthesizedBoard = buildKbSynthesizedBoard({
+            referenceOptions,
             userQuery: lastUserText,
             playbooks: matchedPlaybooks,
             preferredModel,

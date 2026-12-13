@@ -54,6 +54,7 @@ import {
   getModelDefinition,
   isLegacyModelAlias,
   normalizeMediaParams,
+  MAX_REFERENCES,
 } from '@/lib/ai/model-catalog';
 import type { NavUserSummary } from './TopNav';
 import { useLocale } from './LocaleProvider';
@@ -414,7 +415,8 @@ export function VisualAgentBoard({
       ? [{ url: initialRefUrl, role: initialMode === 'video' ? 'first_frame' : 'subject' }]
       : []
   );
-  const attachedUrls = useMemo(() => attachedRefs.map((r) => r.url), [attachedRefs]);
+  const attachedUrls = useMemo(() => [...new Set(attachedRefs.map(r => r.url))], [attachedRefs]);
+  const usesFrames = attachedRefs.some(r => r.role === 'first_frame' || r.role === 'last_frame');
   const [uploading, setUploading] = useState(false);
   const [selectedCard, setSelectedCard] = useState<BoardConceptCard | null>(null);
 
@@ -473,7 +475,7 @@ export function VisualAgentBoard({
   const addAttachedRef = useCallback((url: string, role: ReferenceRole = 'subject') => {
     setAttachedRefs((prev) => {
       if (prev.some((r) => r.url === url)) return prev;
-      return [...prev, { url, role }].slice(0, 6);
+      return [...prev, { url, role }].slice(0, MAX_REFERENCES);
     });
   }, []);
 
@@ -514,13 +516,13 @@ export function VisualAgentBoard({
         const frameUrl = data.frameUrl as string;
         setAttachedRefs((prev) => {
           const rest = prev.filter((r) => r.url !== frameUrl);
-          return [{ url: frameUrl, role: 'first_frame' as ReferenceRole }, ...rest].slice(0, 6);
+          return [{ url: frameUrl, role: 'first_frame' as ReferenceRole }, ...rest].slice(0, MAX_REFERENCES);
         });
         // Update bodyRef synchronously so immediate dispatchMission carries the locked final frame!
         const nextRefs: AttachedReference[] = [
           { url: frameUrl, role: 'first_frame' as ReferenceRole },
           ...attachedRefs.filter((r) => r.url !== frameUrl),
-        ].slice(0, 6);
+        ].slice(0, MAX_REFERENCES);
         bodyRef.current = {
           ...bodyRef.current,
           attachedImageUrls: nextRefs.map((r) => r.url),
@@ -929,10 +931,9 @@ export function VisualAgentBoard({
       const activeDef = getModelDefinition(preferredModel);
       const isVid = activeDef.mediaType === 'video';
       const cardId = `direct-${Date.now().toString(36)}`;
-      const aspectRatio =
-        preferredRatio === 'Auto' ? activeDef.defaultAspectRatio : preferredRatio;
-      const resolution = activeDef.defaultResolution;
-      const durationSec = isVid ? activeDef.defaultDurationSec : undefined;
+      const { aspectRatio, resolution, durationSec } = normalizeMediaParams(activeDef.id, {
+        aspectRatio: preferredRatio, referenceCount: attachedUrls.length, usesFrames,
+      });
       const directCard: BoardConceptCard = {
         cardId,
         tag: studioText(locale, isVid ? 'video' : 'image'),
@@ -1000,6 +1001,7 @@ export function VisualAgentBoard({
     const activeModelId =
       override?.modelId || cardModels[card.cardId] || card.model || preferredModel;
     const norm = normalizeMediaParams(activeModelId, {
+      referenceCount: attachedUrls.length, usesFrames,
       aspectRatio: card.aspectRatio,
       resolution: override?.modelId
         ? override.resolution
@@ -1009,6 +1011,10 @@ export function VisualAgentBoard({
         : cardDurations[card.cardId] || card.durationSec,
     });
     const modelDef = norm.def;
+    if (attachedUrls.length > modelDef.maxReferences) {
+      setGlobalNotice(modelDef.name + ' · ' + studioText(locale, 'pinLimit').replace('{n}', String(modelDef.maxReferences)));
+      return;
+    }
     if (!modelDef.supportsTextToMedia && attachedUrls.length === 0) {
       setGlobalNotice(
         modelDef.name + ' ' + studioText(locale, 'needRef')
@@ -1123,10 +1129,10 @@ export function VisualAgentBoard({
     const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
     if (files.length === 0) return;
 
-    const remaining = Math.max(0, 6 - attachedUrls.length);
+    const remaining = Math.max(0, MAX_REFERENCES - attachedUrls.length);
     if (remaining === 0) {
       setGlobalNotice(
-        studioText(locale, 'pinLimit')
+        studioText(locale, 'pinLimit').replace('{n}', String(MAX_REFERENCES))
       );
       return;
     }
@@ -1159,7 +1165,7 @@ export function VisualAgentBoard({
               url: u,
               role: idx === 0 ? defaultRole : 'style',
             }));
-          return [...prev, ...added].slice(0, 6);
+          return [...prev, ...added].slice(0, MAX_REFERENCES);
         });
       }
     } catch (err) {
@@ -2410,6 +2416,7 @@ export function VisualAgentBoard({
                         const activePrompt = cardPrompts[card.cardId] || card.prompt;
                         const activeModelId = cardModels[card.cardId] || card.model || preferredModel;
                         const norm = normalizeMediaParams(activeModelId, {
+                          referenceCount: attachedUrls.length, usesFrames,
                           aspectRatio: card.aspectRatio,
                           resolution: cardResolutions[card.cardId] || card.resolution,
                           durationSec: cardDurations[card.cardId] || card.durationSec,
@@ -2420,7 +2427,7 @@ export function VisualAgentBoard({
                         const activeDuration = norm.durationSec;
                         const allowedDurations = getAllowedDurationsForModel(
                           activeModelDef,
-                          activeResolution
+                          activeResolution, attachedUrls.length, usesFrames
                         );
                         const liveCredits = norm.credits;
                         const cardNeedsRef =
@@ -2874,7 +2881,7 @@ export function VisualAgentBoard({
                                           className="inline-flex items-center gap-1 rounded-lg border border-[#E5C968] bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-[#141413] transition hover:border-[#141413] hover:bg-[#FEFCE8]"
                                         >
                                           <Zap className="h-3 w-3 text-[#CA8A04]" />
-                                          <span>{v3s.tryAlt(alt.name, alt.defaultCredits)}</span>
+                                          <span>{v3s.tryAlt(alt.name, normalizeMediaParams(alt.id, { referenceCount: attachedUrls.length, usesFrames }).credits)}</span>
                                         </button>
                                       ))}
                                     </div>
@@ -3041,7 +3048,16 @@ export function VisualAgentBoard({
                                       <span className="text-[10px] font-semibold text-[#8A8579]">
                                         {v3s.lenLabel}
                                       </span>
-                                      {allowedDurations.map((sec) => (
+                                      {allowedDurations.length > 6 ? (
+                                        <select aria-label={v3s.lenLabel} value={activeDuration}
+                                          className="rounded-md bg-white p-1 text-xs"
+                                          onChange={e => {
+                                            const seconds = Number(e.target.value);
+                                            setCardDurations(prev => ({ ...prev, [card.cardId]: seconds }));
+                                          }}>
+                                          {allowedDurations.map(sec => <option key={sec} value={sec}>{sec}s</option>)}
+                                        </select>
+                                      ) : allowedDurations.map((sec) => (
                                         <button
                                           key={sec}
                                           type="button"
@@ -3081,7 +3097,7 @@ export function VisualAgentBoard({
                                               const nextAllowed =
                                                 getAllowedDurationsForModel(
                                                   activeModelDef,
-                                                  resOpt
+                                                  resOpt, attachedUrls.length, usesFrames
                                                 );
                                               if (
                                                 activeDuration &&
@@ -3126,14 +3142,6 @@ export function VisualAgentBoard({
                                   {isVideoCard && norm.flatDurationPricing ? (
                                     <span className="text-[9.5px] text-[#8A8579]">
                                       {v3s.perVideo}
-                                    </span>
-                                  ) : isVideoCard &&
-                                    activeModelDef.defaultDurationSec &&
-                                    activeDuration &&
-                                    activeDuration !== activeModelDef.defaultDurationSec ? (
-                                    <span className="text-[9.5px] text-[#8A8579]">
-                                      ({norm.baseCredits}/{activeModelDef.defaultDurationSec}s ×{' '}
-                                      {Number(norm.durationMultiplier.toFixed(2))})
                                     </span>
                                   ) : null}
                                   <span className="rounded-md bg-[#FEF9E7] px-1.5 py-0.5 font-bold text-[#9A6700]">

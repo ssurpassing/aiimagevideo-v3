@@ -1515,7 +1515,7 @@ const studioLabels = {
   login: ["请先登录后再消耗积分生成", "Please sign in to render with credits", "ログインして生成してください", "생성하려면 로그인하세요", "Inicia sesión para generar", "Connectez-vous pour générer"],
   credits: ["积分不足", "Insufficient credits", "クレジット不足", "크레딧 부족", "Créditos insuficientes", "Crédits insuffisants"],
   sign: ["去登录", "Sign in", "ログイン", "로그인", "Iniciar sesión", "Se connecter"],
-  pinLimit: ["最多可同时固定 6 张参考图", "Maximum of 6 reference images pinned", "参照画像は6枚までです", "참조 이미지는 최대 6장입니다", "Máximo 6 imágenes de referencia", "6 images de référence maximum"],
+  pinLimit: ["最多可同时固定 {n} 张参考图", "Maximum of {n} reference images pinned", "参照画像は{n}枚までです", "참조 이미지는 최대 {n}장입니다", "Máximo {n} imágenes de referencia", "{n} images de référence maximum"],
   dismiss: ["移除此参考模板", "Dismiss pinned template", "テンプレートを解除", "템플릿 해제", "Quitar plantilla", "Retirer le modèle"],
   video: ["视频模式", "VIDEO", "動画", "동영상", "VÍDEO", "VIDÉO"],
   image: ["图片模式", "IMAGE", "画像", "이미지", "IMAGEN", "IMAGE"],

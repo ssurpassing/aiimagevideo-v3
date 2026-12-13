@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     return Response.json(submitted);
   } catch (err) {
     const e = err as Error & { code?: string };
-    const status = e.code === 'INSUFFICIENT_CREDITS' ? 402 : 500;
+    const status = e.code === 'INSUFFICIENT_CREDITS' ? 402 : e.code === 'INVALID_MEDIA_PARAMS' ? 400 : 500;
     if (status >= 500) {
       await logSystemEvent({
         level: 'error',

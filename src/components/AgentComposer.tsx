@@ -24,7 +24,7 @@ import {
 import {
   MODEL_CATALOG,
   MODEL_COUNTS,
-  estimateModelCredits,
+  normalizeMediaParams,
   getModelDefinition,
   type ModelDefinition,
 } from '@/lib/ai/model-catalog';
@@ -117,30 +117,31 @@ export function AgentComposer({
 
   const activeModel = getModelDefinition(preferredModel);
   const availableRatios = useMemo(
-    () => ['Auto', ...activeModel.aspectRatios],
-    [activeModel]
+    () => activeModel.followsInputRatio && attachedRefs.length ? ['Auto']
+      : ['Auto', ...activeModel.aspectRatios.filter(r => r !== 'auto')],
+    [activeModel, attachedRefs.length]
   );
 
   // Auto-clamp aspect ratio whenever the active model does not support the currently chosen ratio
   useEffect(() => {
     if (
       preferredRatio !== 'Auto' &&
-      !activeModel.aspectRatios.includes(preferredRatio)
+      !availableRatios.includes(preferredRatio)
     ) {
       onChangeRatio('Auto');
     }
-  }, [activeModel, preferredRatio, onChangeRatio]);
+  }, [availableRatios, preferredRatio, onChangeRatio]);
 
-  const directCredits = estimateModelCredits(
-    activeModel.id,
-    activeModel.defaultResolution,
-    activeModel.defaultDurationSec
-  );
+  const quoteOptions = {
+    referenceCount: new Set(attachedRefs.map(r => r.url)).size,
+    usesFrames: attachedRefs.some(r => r.role === 'first_frame' || r.role === 'last_frame'),
+  };
+  const directCredits = normalizeMediaParams(activeModel.id, quoteOptions).credits;
   const requiresRefPhoto =
     !activeModel.supportsTextToMedia && attachedRefs.length === 0;
   const canSubmitUtilityNoPrompt =
     workflowMode === 'direct' &&
-    !activeModel.supportsTextToMedia &&
+    activeModel.promptLimit === 0 &&
     attachedRefs.length > 0;
   const hasFrameRoleInImageMode =
     activeModel.mediaType !== 'video' &&
@@ -650,7 +651,7 @@ export function AgentComposer({
                 <span className="truncate">{activeModel.name}</span>
                 {!isSidebar && (
                   <span className="shrink-0 rounded bg-[#FEF9E7] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#9A6700]">
-                    {activeModel.defaultCredits}cr
+                    {directCredits}cr
                   </span>
                 )}
                 <ChevronDown className="h-3 w-3 shrink-0 text-[#7A756A]" />
@@ -846,7 +847,7 @@ export function AgentComposer({
                             <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
                               <div className="flex items-center gap-1 font-mono text-[11px] font-bold">
                                 <span className={selected ? 'text-[#FACC15]' : 'text-[#9A6700]'}>
-                                  {m.defaultCredits}cr
+                                  {normalizeMediaParams(m.id, quoteOptions).credits}cr
                                 </span>
                                 {selected && <Check className="h-3.5 w-3.5 text-[#FACC15]" />}
                               </div>
