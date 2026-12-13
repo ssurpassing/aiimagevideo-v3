@@ -80,7 +80,7 @@ const HERO_CASES: HeroCase[] = [
     id: 'speaker',
     tabEn: 'Luxury Hardware',
     tabZh: '硬件商业大片',
-    slug: 'hasselblad-luxury-product-photography-obsidian-brass',
+    slug: 'luxury-obsidian-brass-studio-product-photography',
     image: '/playbooks/showcase-obsidian-speaker.jpg',
     briefEn:
       'Studio campaign for a matte obsidian & brushed brass wireless speaker with tactile stone staging.',
@@ -112,7 +112,7 @@ const HERO_CASES: HeroCase[] = [
     id: 'poster',
     tabEn: 'HEX Brand Poster',
     tabZh: '品牌锁色海报',
-    slug: 'swiss-international-typography-hex-brand-poster',
+    slug: 'swiss-international-hex-brand-typography-poster',
     image: '/playbooks/showcase-swiss-poster.jpg',
     briefEn:
       '2026 Design Summit key visual locking exact #E8B322 saffron yellow & matte carbon black typography.',

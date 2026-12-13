@@ -126,7 +126,7 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
     badge: '2 Months Free',
     badgeZh: '买10送2 · 省17%',
     features: [
-      '10,800 yearly credits granted upfront (900/mo × 12, valid 365 days)',
+      '10,800 yearly credits granted upfront (900/mo × 12, valid through the annual billing period)',
       'Only $12.50/mo billed annually — save $30 every year',
       'Unlimited AI Creative Director planning, Direct Generate & Reference Locking',
       'Commercial-ready 2K/4K/8K downloads & My Assets Library',
@@ -155,7 +155,7 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
     badgeZh: '最具性价比 · 省17%',
     featured: true,
     features: [
-      '36,000 yearly credits granted upfront (3,000/mo × 12, valid 365 days)',
+      '36,000 yearly credits granted upfront (3,000/mo × 12, valid through the annual billing period)',
       'Only $40.83/mo billed annually — save $98 every year',
       `Full access to all ${MODEL_COUNTS.total} flagship Image & 4K Video models with 30-day video storage`,
       'Multi-turn brand consistency workflows + version history comparison',
@@ -183,7 +183,7 @@ export const SUBSCRIPTION_PLANS: PlanSpec[] = [
     badge: 'Save $198/yr',
     badgeZh: '立省 $198 / 年',
     features: [
-      '72,000 yearly credits granted upfront (6,000/mo × 12, valid 365 days)',
+      '72,000 yearly credits granted upfront (6,000/mo × 12, valid through the annual billing period)',
       'Only $82.50/mo billed annually — built for agencies & high-volume brands',
       'Priority concurrent video queue, 4K/8K print exports & Topaz upscaling',
       'Dedicated priority support & custom commercial playbook requests',
