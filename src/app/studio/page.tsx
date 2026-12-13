@@ -113,7 +113,7 @@ export default async function StudioPage({
         initialRefUrl={
           sp.ref && sp.ref.startsWith('http') ? sp.ref : undefined
         }
-        initialMode={sp.mode === 'video' ? 'video' : undefined}
+        initialMode={sp.mode === 'video' || sp.mode === 'image' ? sp.mode : undefined}
         initialModelId={sp.model || undefined}
         initialWorkflowMode={sp.workflow === 'direct' ? 'direct' : undefined}
       />

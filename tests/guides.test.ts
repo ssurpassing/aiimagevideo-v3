@@ -28,6 +28,8 @@ test('guides preserve canonical URLs, use only static media, and direct generati
     assert.match(source, /<h1>[^<]+<\/h1>/, path);
     assert.doesNotMatch(source, /<(script|button|form|input|textarea|iframe)\b|\b(?:src|href)="(?:\/_next|\/api\/|javascript:)|\.supabase\.co|\.vercel\.app/i, path);
     assert.ok(source.includes('class="start" href="/studio'), path);
+    if (path.endsWith('/text-to-image')) assert.ok(source.includes('href="/studio?mode=image"'), path);
+    if (path.endsWith('/text-to-video')) assert.ok(source.includes('href="/studio?mode=video"'), path);
     for (const [, href] of source.matchAll(/<a [^>]*href="(\/[^"]*)"/g)) {
       assert.ok(known.has(href.split('?')[0]), path + ' → ' + href);
     }

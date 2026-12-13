@@ -34,7 +34,7 @@ def split(path):
 
 def studio(slug):
     video = re.search("video|motion-control|seedance|veo-|kling-|wan-|hailuo|runway|vidu|pixverse|omni", slug)
-    return "/studio?mode=video" if video and "kling-4-0-image" not in slug else "/studio"
+    return "/studio?mode=video" if video and "kling-4-0-image" not in slug else "/studio?mode=image"
 
 
 def media_url(url):
@@ -61,6 +61,13 @@ def render(path, source, available):
         if len(panel) < 2:
             raise ValueError("Missing tool article " + path)
         body = panel[1]
+        sections = body.find_all("section", recursive=False)
+        if sections and sections[-1].button:
+            sections[-1].decompose()  # CTA originally scrolled back to the removed generator
+        for section in body.find_all("section", recursive=False):
+            if section.select_one("button[aria-expanded]") or section.get_text(strip=True).startswith("Questions, answered"):
+                section.decompose()  # accordion answers were loaded by the former client
+
     elif slug.startswith("blog/") and body.article:
         body = body.article
     elif slug == "explore":
@@ -108,6 +115,8 @@ def render(path, source, available):
             return f'<video controls playsinline preload="none"{preview} src="{src}"></video>' if src else ""
         if name in ("button", "source", "canvas"):
             return ""
+        if name == "a" and t.get("href", "").startswith("#") and t.find_parent(["h2", "h3", "h4"]):
+            return ""
         if name == "br":
             return "<br>"
         inside = "".join(clean(c) for c in t.children)
@@ -121,7 +130,7 @@ def render(path, source, available):
                 return f'<a href="{escape(dest)}">{inside}</a>'
             return inside
         if name == "article" and slug == "explore":
-            mode = "/studio?mode=video" if t.video else "/studio"
+            mode = "/studio?mode=video" if t.video else "/studio?mode=image"
             return f'<article>{inside}<a class="start" href="{mode}">{cta} →</a></article>'
         if name in ("div", "section") and "grid" in t.get("class", []) and len(t.find_all(recursive=False)) >= 2:
             return f'<div class="tiles">{inside}</div>'

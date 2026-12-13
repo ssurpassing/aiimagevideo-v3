@@ -8,13 +8,13 @@
 <main><div class="hero"><h1>Seedance 2 vs HappyHorse: comparación de flujos de trabajo con referencias (2026)</h1><p class="notice">Esta guía describe la versión anterior. Consulta Studio para ver los modelos y precios actuales. <a href="/pricing">Precios</a></p><a class="start" href="/studio?mode=video">Abrir Studio →</a></div>
 <div class="copy"><article><div><p><strong>Respuesta corta:</strong> elige <strong>Seedance 2</strong> cuando las referencias incluyan video o audio, cuando un fotograma inicial y uno final deban definir el plano, o cuando la entrega en 480p/720p sea suficiente. Elige <strong>HappyHorse 1.1</strong> cuando el flujo de trabajo sea solo texto, animación de una sola imagen o un conjunto de referencias de varias imágenes y necesites salida en 720p o 1080p. Esta recomendación trata de ajustar los controles actuales a un brief. No se basa en un benchmark en vivo y no declara un ganador de calidad visual.</p>
 <p>Ambos se pueden evaluar en <a href="/studio?mode=video">Texto a Video</a> y en <a href="/studio?mode=video">Imagen a Video</a>. La primera ronda más justa usa un prompt o una única imagen inicial que ambos acepten; las pruebas específicas de referencias vienen después.</p>
-<h2>Seedance 2 vs HappyHorse de un vistazo</h2>
+
 <table><thead><tr><th>Factor de decisión</th><th>Seedance 2</th><th>HappyHorse 1.1</th></tr></thead><tbody><tr><td>Flujos de trabajo actuales</td><td>Texto, imagen, referencia a video</td><td>Texto, imagen, referencia a video</td></tr><tr><td>Alcance de las entradas de referencia</td><td>Imágenes, video y audio</td><td>Hasta nueve imágenes de referencia en el modo de referencia</td></tr><tr><td>Entrada de imagen a video</td><td>Fotograma inicial; fotograma final opcional</td><td>Exactamente una imagen en el modo imagen a video</td></tr><tr><td>Duración</td><td>4–15 segundos</td><td>3–15 segundos</td></tr><tr><td>Resolución</td><td>480p, 720p</td><td>720p, 1080p</td></tr><tr><td>Proporciones de aspecto</td><td>Siete opciones incluidas Adaptive y 21:9</td><td>Nueve opciones en los modos de texto y referencia, incluidas 4:5, 5:4, 9:21, 21:9</td></tr><tr><td>Audio</td><td>El audio generado y la entrada de audio de referencia están registrados</td><td>No se lista ninguna función de generación de audio ni de entrada de audio para HappyHorse 1.1</td></tr><tr><td>Unidad de crédito actual</td><td>Por segundo facturable</td><td>Por segundo de salida</td></tr><tr><td>Mejor ajuste de flujo de trabajo (editorial)</td><td>Dirección de referencias multimedia</td><td>Dirección por texto, una imagen o un conjunto de imágenes de referencia</td></tr></tbody></table>
-<h2>Dirección multimedia frente a dirección por referencias de imagen</h2>
+
 <p>Seedance 2 admite un paquete de referencias amplio: imágenes, videos y audio, además de una ruta separada de fotograma inicial y fotograma final. Actualmente permite generaciones de 4–15 segundos en 480p o 720p. Sus opciones de proporción de aspecto son 1:1, 4:3, 3:4, 16:9, 9:16, 21:9 y Adaptive. La integración actual no combina los fotogramas inicial y final con medios de referencia, así que el creador debe elegir la rama de entrada adecuada.</p>
 <p>HappyHorse 1.1 separa tres modos sencillos. Texto a video usa un prompt y una proporción de aspecto. Imagen a video acepta exactamente una imagen de origen; su encuadre sigue a esa imagen en lugar de a un campo separado de proporción de aspecto. Referencia a video acepta de una a nueve imágenes de referencia más una proporción de aspecto. Los tres exponen 3–15 segundos y 720p o 1080p.</p>
 <p>Esto convierte el tipo de recurso en la línea divisoria más clara. Cuando una voz, un sonido o un ejemplo de movimiento deben guiar la generación, Seedance tiene las entradas registradas. Cuando el brief está representado por un conjunto de referencias de imágenes fijas, HappyHorse 1.1 ofrece un contrato directo de varias imágenes.</p>
-<h2>Comparación de créditos en AI Image Video</h2>
+
 <p>Estas cifras son créditos actuales de la plataforma, no precios de suscripción externos. Las tarifas pueden cambiar; confirma la estimación del espacio de trabajo antes de generar.</p>
 <p><strong>Seedance 2 usa tarifas por segundo facturable:</strong></p>
 <ul>
@@ -32,7 +32,7 @@
 </ul>
 <p>Una salida de 5 segundos de HappyHorse 1.1 cuesta 170 créditos en 720p o 220 en 1080p. Las mismas tarifas están registradas en sus variantes de texto, imagen y referencia. Estos cálculos explican las unidades de la plataforma; no predicen la calidad de salida ni el coste total del proyecto.</p>
 <p>AI Image Video también lista variantes de HappyHorse 1.0. Sus tarifas de 720p y 1080p difieren de las de 1.1, y tiene una operación separada de edición de video en <a href="/studio?mode=video">Video a Video</a>. No uses las tarifas de edición de HappyHorse 1.0 como presupuesto de una generación de HappyHorse 1.1.</p>
-<h2>¿Quién debería elegir Seedance 2?</h2>
+
 <p>Seedance 2 es la opción editorial más adecuada cuando:</p>
 <ul>
 <li>Un video de referencia necesita comunicar movimiento o ritmo.</li>
@@ -42,7 +42,7 @@
 <li>Se requiere un encuadre Adaptive o una proporción específica de Seedance.</li>
 </ul>
 <p>Como el video de referencia cambia el cálculo de la duración facturable, registra la duración de entrada verificada junto con la duración de salida y la resolución antes de la aprobación.</p>
-<h2>¿Quién debería elegir HappyHorse 1.1?</h2>
+
 <p>HappyHorse 1.1 es la opción editorial más adecuada cuando:</p>
 <ul>
 <li>Una sola imagen de origen debe animarse sin otros medios de referencia.</li>
@@ -52,7 +52,7 @@
 <li>La entrega en 4:5, 5:4 o 9:21 forma parte del brief.</li>
 </ul>
 <p>Mantén distintos imagen a video y referencia a video. Una imagen de origen pertenece al modo de imagen. Un conjunto de una a nueve imágenes de referencia pertenece al modo de referencia. Elige el modo según lo que las imágenes deban hacer, no solo según cuántos archivos haya disponibles.</p>
-<h2>Un plan de evaluación en dos fases con la misma entrada</h2>
+
 <p>Primero, compara el flujo de trabajo compartido:</p>
 <ol>
 <li>Selecciona 5 segundos, 720p, 16:9 y texto a video.</li>
@@ -68,7 +68,7 @@
 <li>Para Seedance 2, usa las mismas referencias fijas donde la interfaz lo permita y luego crea pruebas separadas de referencia de video o de audio solo si el entregable las necesita.</li>
 <li>Juzga cada prueba frente a un requisito escrito como continuidad de color, continuidad de vestuario, trayectoria de movimiento o fotograma final. No combines requisitos distintos en una única puntuación de «calidad».</li>
 </ul>
-<h2>Limitaciones</h2>
+
 <ul>
 <li>No se han comparado resultados en vivo para este artículo y no se afirma ninguna clasificación de velocidad de generación ni de calidad.</li>
 <li>La comparación cubre los controles expuestos por AI Image Video, que pueden no incluir todas las capacidades del proveedor en otros lugares.</li>
@@ -77,22 +77,22 @@
 <li>HappyHorse 1.0 y 1.1 son familias de modelos registradas por separado, con tarifas y operaciones diferentes.</li>
 <li>Los creadores deben tener permiso para usar imágenes, video, audio, voces y semejanzas de referencia.</li>
 </ul>
-<h2>Comparaciones relacionadas</h2>
+
 <ul>
 <li><a href="/blog/seedance-2-vs-kling-3-comparison-2026">Seedance 2 vs Kling 3: referencias mixtas frente a un flujo de trabajo de una sola imagen inicial</a></li>
 <li><a href="/blog/seedance-2-vs-veo-3-1-comparison-2026">Seedance 2 vs Veo 3.1: duración flexible y variantes de generación fijas</a></li>
 <li><a href="/blog/seedance-2-vs-wan-2-7-comparison-2026">Seedance 2 vs Wan 2.7: paquetes de referencias y flujos de trabajo de edición</a></li>
 <li><a href="/blog/seedance-2-vs-sora-2-ai-video-generator-comparison">Seedance 2 vs Sora 2</a></li>
 </ul>
-<h2>Preguntas frecuentes</h2>
-<h3>¿Es HappyHorse mejor que Seedance 2 para la coherencia de personajes?</h3>
+
+
 <p>Este artículo no tiene evidencia controlada para esa afirmación de calidad. HappyHorse 1.1 acepta hasta nueve imágenes de referencia, mientras que Seedance 2 acepta referencias de imagen, video y audio. Prueba el modo de entrada pertinente frente a criterios explícitos de continuidad.</p>
-<h3>¿Ambos admiten salidas de 15 segundos?</h3>
+
 <p>Sí. Seedance 2 admite actualmente 4–15 segundos, mientras que HappyHorse 1.1 admite 3–15 segundos.</p>
-<h3>¿Cuál admite 1080p?</h3>
+
 <p>HappyHorse 1.1 expone 720p y 1080p. Las variantes actuales de Seedance 2 en el sitio exponen 480p y 720p.</p>
-<h3>¿Puede HappyHorse 1.1 usar audio de referencia?</h3>
+
 <p>El audio de referencia no está listado para HappyHorse 1.1 en el registro actual de la plataforma. Seedance 2 lista explícitamente la entrada de audio de referencia y la generación de audio.</p>
-<h3>¿Dónde puedo probar los flujos de trabajo compartidos?</h3>
+
 <p>Usa <a href="/studio?mode=video">Texto a Video</a> para una base solo con prompt e <a href="/studio?mode=video">Imagen a Video</a> para una base de una sola imagen. Verifica la versión del modelo seleccionada, la duración, la resolución y la estimación de créditos antes del envío.</p></div></article></div>
 <footer><a href="/playbooks">Ver plantillas</a><a class="start" href="/studio?mode=video">Abrir Studio →</a></footer></main></body></html>
