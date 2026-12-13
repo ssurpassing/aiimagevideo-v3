@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
 import { MODEL_CATALOG } from '@/lib/ai/model-catalog';
-import { metrics } from './metrics';
+import { metrics, refundReceipt } from './metrics';
 import { windowFor } from './range';
 import { excluded } from './events';
 
@@ -61,7 +61,7 @@ export async function readOps(p: URLSearchParams) {
      u.email, left(regexp_replace(t.error_message,'https?://[^ ]+','[URL]','g'),180) reason,
      round(extract(epoch from (case when t.status='completed' then t.completed_at when t.status='failed' then t.updated_at else now() end)-t.created_at)) seconds,
      (select max(at) from v3_ops_event where kind='callback' and subject=t.id) callback,
-     exists(select 1 from credit c where c.transaction_no='v3refund_'||t.id) refunded
+     ${refundReceipt} refunded
      from ai_task t join "user" u on t.user_id=u.id where scene in ('v3-studio','v3-stitch')
      and t.created_at>=${begin}::timestamptz and t.created_at<${end}::timestamptz
      and (${internal} or t.user_id not in (${excluded}))
@@ -110,7 +110,7 @@ export async function readOps(p: URLSearchParams) {
       return { ...common, history, cleanup, storage };
     }
     const samples =
-      await db.execute(sql`select floor(extract(epoch from at)/${range.bucket}::int)*${range.bucket}::int slot,
+      await db.execute(sql`select floor((extract(epoch from at)+28800)/${range.bucket}::int)*${range.bucket}::int-28800 slot,
       round(avg((data->>'ram')::numeric)) ram,round(avg((data->>'cpu')::numeric)) cpu,
       round(avg((data->>'disk')::numeric)) disk,max((data->>'dbms')::int) dbms
       from v3_ops_event where kind='sample' and at>=${begin}::timestamptz and at<${end}::timestamptz group by 1 order by 1`);

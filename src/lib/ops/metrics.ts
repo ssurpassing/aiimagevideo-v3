@@ -3,6 +3,11 @@ import { getDb } from '@/lib/db';
 import { excluded } from './events';
 import type { OpsWindow } from './range';
 
+// Both generations of refund receipts refer to the task aliased as t.
+export const refundReceipt = sql`exists(select 1 from credit c
+  where c.user_id=t.user_id and c.transaction_scene='refund' and c.credits=t.cost_credits
+  and (c.transaction_no='v3refund_'||t.id or right(c.description,10)='('||left(t.id,8)||')'))`;
+
 export const billingTotals = sql`select
   (select count(*)::int from "order") orders,
   (select count(*)::int from credit) ledger,
@@ -43,7 +48,7 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
     union all select ts,user_id,case when status='completed' then media_type when status='failed' then 'failed' else 'pending' end,
       0,case when status='completed' then cost_credits else 0 end from tasks where provider='kie'
     union all select at,actor,'activity',0,0 from events where kind in ('view','active','direct','plan','remix','download')
-    union all select created_at at time zone 'UTC',user_id,'llm',estimated_cost_usd,0 from v3_llm_usage,bounds
+    union all select created_at,user_id,'llm',estimated_cost_usd,0 from v3_llm_usage,bounds
       where created_at >= c and (user_id is null or user_id not in (select user_id from ignored)) and route='/api/chat'),
   stats as (
     select case when ts>=a then 'current' else 'previous' end period,
@@ -65,10 +70,10 @@ export function metricsQuery(range: OpsWindow, internal: boolean) {
   models as (select model,media_type media,count(*) total,count(*) filter(where status='completed') done,
     count(*) filter(where status='failed') failed,count(*) filter(where status in ('pending','processing')) pending,
     count(distinct user_id) users, sum(cost_credits) filter(where status='completed') credits,
-    sum(cost_credits) filter(where status='failed' and exists(select 1 from credit where transaction_no='v3refund_'||tasks.id)) returned,
+    sum(cost_credits) filter(where status='failed' and ${refundReceipt}) returned,
     round(avg(extract(epoch from completed_at-created_at)) filter(where status='completed'),1) seconds,
     round((percentile_cont(0.95) within group(order by extract(epoch from completed_at-created_at)) filter(where status='completed'))::numeric,1) p95
-    from tasks,bounds where ts>=a group by model,media_type order by total desc),
+    from tasks t,bounds where ts>=a group by model,media_type order by total desc),
   activity as (select actor uid,at ts from events where actor is not null and kind in ('view','active','direct','plan','remix','download')
     union all select user_id,created_at at time zone 'UTC' from ai_task,bounds where scene like 'v3-%' and created_at>=least(a,now()-interval '30 days') and user_id not in (select user_id from ignored)
     union all select user_id,created_at from v3_llm_usage,bounds where route='/api/chat' and created_at>=least(a,now()-interval '30 days') and user_id not in (select user_id from ignored)),

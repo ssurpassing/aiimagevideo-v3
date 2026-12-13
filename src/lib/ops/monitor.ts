@@ -4,11 +4,11 @@ import { getDb } from '@/lib/db';
 import { ensureOps, control, eventSQL, saveSQL, record } from './events';
 import { inventory, machine, kieBalance } from './probes';
 import { localDay, windowFor } from './range';
-import { metrics } from './metrics';
+import { metrics, refundReceipt } from './metrics';
 
 export const alertSQL = sql`select
  (select count(*) from "order" o where left(o.order_no,6)='v3ord_' and o.status='paid' and o.credits_amount>0 and o.paid_at<now()-interval '5 minutes' and not exists(select 1 from credit c where c.order_no=o.order_no and transaction_type='grant')) uncredited,
- (select count(*) from ai_task t where scene='v3-studio' and status='failed' and cost_credits>0 and not exists(select 1 from credit c where c.transaction_no='v3refund_'||t.id or (c.transaction_scene='refund' and c.user_id=t.user_id and c.description like '%('||left(t.id,8)||')'))) refunds,
+ (select count(*) from ai_task t where scene='v3-studio' and status='failed' and cost_credits>0 and not ${refundReceipt}) refunds,
  (select count(*) from ai_task where scene='v3-studio' and status in ('pending','processing') and created_at<now()-case when media_type='video' then interval '120 minutes' else interval '30 minutes' end) stalled,
  (select count(*) from v3_system_event where source in ('r2-cleanup','r2-mirror') and created_at>now()-interval '15 minutes') storageErrors,
  (select max(at) from v3_ops_event where kind='cleanup') cleaned,

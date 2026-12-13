@@ -97,7 +97,7 @@ let prior: { idle: number; total: number } | undefined;
 export async function machine() {
   const [mem, stat, disk, processes, usage, limit, net] = await Promise.all([
     read('/proc/meminfo'),
-    read('/proc/stat'),
+    prior ? '' : read('/proc/stat'),
     statfs('/').catch(() => null),
     readdir('/proc').catch(() => []),
     read('/sys/fs/cgroup/memory.current'),
@@ -105,9 +105,15 @@ export async function machine() {
     read('/proc/net/dev'),
   ]);
   const value = (key: string) => Number(mem.match(new RegExp(key + ':\\s+(\\d+)'))?.[1]) * 1024;
-  const ticks = stat.split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number);
-  const total = ticks.reduce((a, b) => a + b, 0),
-    idle = ticks[3] + ticks[4];
+  const counters = (raw: string) => {
+    const ticks = raw.split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number);
+    return { total: ticks.reduce((a, b) => a + b, 0), idle: ticks[3] + ticks[4] };
+  };
+  if (!prior && stat) {
+    prior = counters(stat);
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  const { total, idle } = counters(prior ? await read('/proc/stat') : stat);
   const cpu =
     prior && total > prior.total
       ? Math.round(100 * (1 - (idle - prior.idle) / (total - prior.total)))

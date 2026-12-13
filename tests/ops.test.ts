@@ -87,4 +87,16 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
     assert.equal(current.credits, 7);
     assert.deepEqual(result.funnel, [1, 1, 1, 1, 1, 1]);
   }
+  await pg.exec(`
+    insert into ai_task(id,user_id,scene,provider,model,media_type,cost_credits,created_at,status) values
+    ('abcd1234-old','b','v3-studio','kie','example','image',4,now()-interval '1 minute','failed'),
+    ('modern','b','v3-studio','kie','example','image',7,now()-interval '1 minute','failed'),
+    ('unpaid','b','v3-studio','kie','example','image',9,now()-interval '1 minute','failed');
+    insert into credit(user_id,transaction_scene,transaction_no,description,credits) values
+    ('b','refund','old','Refund (abcd1234)',4),('b','refund','v3refund_modern','Refund modern',7),
+    ('a','refund','v3refund_unpaid','Refund unpaid',9);
+  `);
+  const result = (await db.execute(metricsQuery(r, false))).rows[0];
+  assert.equal((result.models as { returned: number }[])[0].returned, 11);
+  assert.equal(Number((await db.execute(alertSQL)).rows[0].refunds), 1);
 });

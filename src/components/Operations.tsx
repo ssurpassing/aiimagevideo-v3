@@ -137,7 +137,7 @@ function Chart({
         {series.map((k, i) => (
           <span key={k}>
             <i style={{ background: palette[i] }} />
-            {t(k)} <b>{current[k] ?? '—'}</b>
+            {k==='cpu'?'CPU':t(k)} <b>{current[k] ?? '—'}</b>
           </span>
         ))}
         <time>{fmt(num(current.slot))}</time>
@@ -926,7 +926,7 @@ function Desk({ params }: { params: string }) {
                 <b data-state={r.status}>{t(String(r.status))}</b>,
                 r.seconds,
                 r.credits,
-                r.refunded ? '✓' : '—',
+                r.refunded ? r.credits : '—',
                 r.reason,
                 ['pending', 'processing'].includes(String(r.status)) &&
                   button('sync', () => act('sync', { id: r.id })),
