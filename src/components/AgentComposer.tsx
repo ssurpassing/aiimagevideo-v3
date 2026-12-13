@@ -44,6 +44,7 @@ import type { UserModelPrefs } from '@/lib/studio/user-prefs';
 export type AgentMode = 'image' | 'video';
 
 export type ComposerSelectedCard = {
+  preview?: { url: string; open: () => void };
   cardId: string;
   tag: string;
   title: string;
@@ -343,15 +344,21 @@ export function AgentComposer({
         <div className="mb-2.5 space-y-1.5 px-1">
           <div className="flex flex-wrap items-center gap-2">
             {selectedCard && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#141413] px-3 py-1 text-[11px] font-semibold text-[#FACC15] shadow-xs">
-                <Sparkles className="h-3 w-3" />
-                <span>
+              <span className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#141413] p-1 text-xs font-semibold text-[#FACC15] shadow-xs">
+                {selectedCard.preview ? (
+                  <button type="button" onClick={selectedCard.preview.open}
+                    aria-label={studioText(locale, 'fullscreen')} className="shrink-0">
+                    <img src={selectedCard.preview.url} alt="" className="size-10 rounded-lg object-cover" />
+                  </button>
+                ) : <Sparkles className="ml-2 size-4 shrink-0" />}
+                <span className="truncate">
                   {ui.refiningCard} {selectedCard.tag} · {selectedCard.title}
                 </span>
                 <button
                   type="button"
                   onClick={onClearSelectedCard}
-                  className="rounded-full p-0.5 hover:bg-white/20"
+                  aria-label={studioText(locale, 'clearSelection')}
+                  className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-white/20"
                 >
                   <X className="h-3 w-3" />
                 </button>

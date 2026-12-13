@@ -1,5 +1,6 @@
 'use client';
 
+import { BoardPreview } from './BoardPreview';
 import { PlaybookImage } from '@/components/PlaybookImage';
 import { conversationOnly } from '@/lib/ai/conversation';
 import { opsText } from '@/lib/i18n/ui-extra';
@@ -45,6 +46,8 @@ import {
   ImagePlus,
   Palette,
   ArrowRight,
+  ArrowDown,
+  ChevronDown,
   FileText,
   GitCompareArrows,
   History,
@@ -440,7 +443,8 @@ export function VisualAgentBoard({
   const [expandedPromptCardId, setExpandedPromptCardId] = useState<string | null>(null);
   const [cardRenders, setCardRenders] = useState<Record<string, CardRenderState>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [settingsCardId, setSettingsCardId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [globalNotice, setGlobalNotice] = useState('');
   const [userDefaultModels, setUserDefaultModels] = useState<UserModelPrefs>(
     DEFAULT_USER_MODEL_PREFS
@@ -577,7 +581,15 @@ export function VisualAgentBoard({
   const appliedToolCallsRef = useRef<Set<string>>(new Set());
   const cardVersionsRef = useRef(cardVersions);
   cardVersionsRef.current = cardVersions;
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const followChat = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
+  const jumpToLatest = useCallback(() => {
+    const timeline = timelineRef.current;
+    followChat.current = true;
+    setShowLatest(false);
+    if (timeline) timeline.scrollTop = timeline.scrollHeight;
+  }, []);
   const refUploadInputRef = useRef<HTMLInputElement>(null);
 
   const bodyRef = useRef({
@@ -716,8 +728,14 @@ export function VisualAgentBoard({
 
   // Smoothly scroll left chat pane when messages arrive
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, isRunning]);
+    if (followChat.current) jumpToLatest();
+  }, [messages, isRunning, mobilePane, jumpToLatest]);
+
+  useEffect(() => {
+    setSettingsCardId(null);
+    setPreviewId(null);
+    jumpToLatest();
+  }, [sessionId, jumpToLatest]);
 
   // Derive live board, inspirations, citations, and tool render states cleanly via useMemo
   const derivedBoardData = useMemo(() => {
@@ -848,6 +866,30 @@ export function VisualAgentBoard({
       updatedAt: new Date().toISOString(),
     };
   }
+  const previewImages = (board?.conceptCards || []).flatMap((card) => {
+    const render = cardRenders[card.cardId];
+    if (render?.status !== 'completed' || !render.imageUrl || render.mediaType === 'video' ||
+        /\.(mp4|webm|mov)(\?|$)/i.test(render.imageUrl)) return [];
+    return [{card, url: render.imageUrl}];
+  });
+  const selectedImage = previewImages.find(({ card }) => card.cardId === selectedCard?.cardId);
+
+  function refineCard(card: BoardConceptCard) {
+    const model = getModelDefinition(cardModels[card.cardId] || card.model || preferredModel);
+    setSelectedCard(card);
+    setAgentMode(model.mediaType);
+    setPreferredModel(model.id);
+    const { aspectRatio } = normalizeMediaParams(model.id, {
+      aspectRatio: card.aspectRatio, referenceCount: attachedUrls.length, usesFrames,
+    });
+    setPreferredRatio(aspectRatio === 'auto' ? 'Auto' : aspectRatio);
+    setMobilePane('chat');
+    requestAnimationFrame(() => {
+      jumpToLatest();
+      document.querySelector<HTMLTextAreaElement>('.studio-chat-entry textarea')?.focus({preventScroll:true});
+    });
+  }
+
   const kbInspirations = derivedBoardData.kbInspirations;
   const webInspirations = derivedBoardData.webInspirations;
   const webCitations = derivedBoardData.webCitations;
@@ -1005,6 +1047,7 @@ export function VisualAgentBoard({
     setCommandInput('');
     writeEmptyDraft(null);
     setGlobalNotice('');
+    jumpToLatest();
     const discussion = conversationOnly(text);
     setMobilePane(discussion ? 'chat' : 'canvas');
     if (!discussion) setCanvasTab('concepts');
@@ -2171,7 +2214,14 @@ export function VisualAgentBoard({
             </div>
 
             {/* Scrollable Human Conversation Timeline */}
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [overflow-wrap:anywhere] sm:px-4">
+            <div
+              ref={timelineRef}
+              onScroll={({ currentTarget: el }) => {
+                if (!el.clientHeight) return;
+                followChat.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                setShowLatest(!followChat.current);
+              }}
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [overflow-wrap:anywhere] sm:px-4">
               {messages.map((m, idx) => {
                 const text = (m.parts || [])
                   .filter((p) => p.type === 'text')
@@ -2349,7 +2399,7 @@ export function VisualAgentBoard({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCanvasTab('strategy')}
+                      onClick={() => { setCanvasTab('strategy'); setMobilePane('canvas'); }}
                       className="rounded-full border border-[#E2DFD5] bg-white px-3 py-1 text-[11px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:text-[#141413]"
                     >
                       {ui.readStrategy}
@@ -2376,8 +2426,13 @@ export function VisualAgentBoard({
                 </div>
               )}
 
-              <div ref={chatEndRef} />
             </div>
+            {showLatest && (
+              <button type="button" onClick={jumpToLatest}
+                className="mx-auto mb-2 flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-3 text-xs font-semibold shadow-sm">
+                <ArrowDown size={14} />{studioText(locale, 'latestReply')}
+              </button>
+            )}
 
             {/* Docked Sidebar Composer (never overlaps the right canvas!) */}
             <div className="studio-chat-entry shrink-0 border-t border-[#EFECE4] bg-white p-3 max-lg:pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
@@ -2409,6 +2464,10 @@ export function VisualAgentBoard({
                         cardId: selectedCard.cardId,
                         tag: selectedCard.tag,
                         title: selectedCard.title,
+                        preview: selectedImage ? {
+                          url: selectedImage.url,
+                          open: () => setPreviewId(selectedImage.card.cardId),
+                        } : undefined,
                       }
                     : null
                 }
@@ -2573,6 +2632,7 @@ export function VisualAgentBoard({
                       {board.conceptCards.map((card) => {
                         const renderState = cardRenders[card.cardId] || { status: 'idle' };
                         const isSelected = selectedCard?.cardId === card.cardId;
+                        const settingsOpen = settingsCardId === card.cardId;
                         const promptOpen = expandedPromptCardId === card.cardId;
                         const activePrompt = cardPrompts[card.cardId] || card.prompt;
                         const activeModelId = cardModels[card.cardId] || card.model || preferredModel;
@@ -2617,7 +2677,7 @@ export function VisualAgentBoard({
                             <div
                               className={`relative flex w-full items-center justify-center border-b border-[#EFECE4] bg-[#FAF9F5] ${
                                 renderState.status === 'completed' && renderState.imageUrl
-                                  ? 'aspect-[4/3] overflow-hidden'
+                                  ? 'overflow-hidden lg:aspect-[4/3]'
                                   : 'min-h-[268px]'
                               }`}
                             >
@@ -2629,14 +2689,14 @@ export function VisualAgentBoard({
                                       controls
                                       loop
                                       playsInline
-                                      className="h-full w-full bg-black object-contain"
+                                      className="max-h-[60dvh] w-full bg-black object-contain lg:h-full lg:max-h-none"
                                     />
                                     <a
                                       href={renderState.imageUrl}
                                       download
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="absolute right-3 top-3 rounded-lg bg-black/70 p-1.5 text-white backdrop-blur-xs hover:bg-black"
+                                      className="absolute right-3 top-3 rounded-xl bg-black/70 p-3 text-white backdrop-blur-xs lg:rounded-lg lg:p-1.5 hover:bg-black"
                                       title="Download MP4"
                                     >
                                       <Download className="h-3.5 w-3.5" />
@@ -2665,16 +2725,17 @@ export function VisualAgentBoard({
                                   </>
                                 ) : (
                                   <>
-                                    <img
-                                      src={renderState.imageUrl}
-                                      alt={card.title}
-                                      className="h-full w-full object-cover"
-                                    />
+                                    <button type="button" className="block w-full lg:h-full"
+                                      aria-label={studioText(locale, 'fullscreen') + ' · ' + card.title}
+                                      onClick={() => setPreviewId(card.cardId)}>
+                                      <img src={renderState.imageUrl} alt={card.title}
+                                        className="max-h-[60dvh] w-full object-contain lg:h-full lg:max-h-none lg:object-cover" />
+                                    </button>
                                     <div className="absolute right-3 top-3 flex gap-1.5">
                                       <button
                                         type="button"
-                                        onClick={() => setLightboxUrl(renderState.imageUrl!)}
-                                        className="rounded-lg bg-black/70 p-1.5 text-white backdrop-blur-xs hover:bg-black"
+                                        onClick={() => setPreviewId(card.cardId)}
+                                        className="rounded-xl bg-black/70 p-3 text-white backdrop-blur-xs lg:rounded-lg lg:p-1.5 hover:bg-black"
                                         title={studioText(locale, 'fullscreen')}
                                       >
                                         <Maximize2 className="h-3.5 w-3.5" />
@@ -2684,7 +2745,7 @@ export function VisualAgentBoard({
                                         download
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="rounded-lg bg-black/70 p-1.5 text-white backdrop-blur-xs hover:bg-black"
+                                        className="rounded-xl bg-black/70 p-3 text-white backdrop-blur-xs lg:rounded-lg lg:p-1.5 hover:bg-black"
                                         title={studioText(locale, 'download')}
                                       >
                                         <Download className="h-3.5 w-3.5" />
@@ -2983,7 +3044,7 @@ export function VisualAgentBoard({
                                               },
                                             });
                                           }}
-                                          className="rounded-full border border-[#E2DFD5] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-[#141413] hover:text-[#FACC15] disabled:opacity-50"
+                                          className="min-h-9 rounded-full border border-[#E2DFD5] bg-white px-2.5 py-1 text-xs lg:min-h-0 lg:text-[10.5px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:bg-[#141413] hover:text-[#FACC15] disabled:opacity-50"
                                         >
                                           {act.label}
                                         </button>
@@ -3100,7 +3161,7 @@ export function VisualAgentBoard({
                                         [card.cardId]: e.target.value,
                                       }))
                                     }
-                                    className="w-full rounded-xl border border-[#DFDCD2] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:outline-none"
+                                    className="w-full rounded-xl border border-[#DFDCD2] bg-white p-2.5 font-mono text-base lg:text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:outline-none"
                                   />
                                 </div>
                               )}
@@ -3233,11 +3294,28 @@ export function VisualAgentBoard({
                                 </div>
                               )}
 
+                              <button type="button" aria-expanded={settingsOpen}
+                                onClick={() => {
+                                  setSettingsCardId(settingsOpen ? null : card.cardId);
+                                  if (promptOpen) setExpandedPromptCardId(null);
+                                }}
+                                className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-3 py-2 text-left lg:hidden">
+                                <SlidersHorizontal className="size-4 shrink-0 text-[#966400]" />
+                                <span className="min-w-0 flex-1">
+                                  <span className="sr-only">{studioText(locale,'adjustParams')}</span>
+                                  <span className="block truncate text-xs font-bold">{activeModelDef.name}</span>
+                                  <span className="block text-xs text-[#666259]">
+                                    {activeResolution}{isVideoCard && activeDuration ? ` · ${activeDuration}s` : ''}
+                                  </span>
+                                </span>
+                                <span className="rounded-md bg-[#FEF08A] px-2 py-1 font-mono text-xs font-bold">{liveCredits} {ui.crUnit}</span>
+                                <ChevronDown className={`size-4 shrink-0 ${settingsOpen ? 'rotate-180' : ''}`} />
+                              </button>
                               {/* Unified Parameter & Live Credit Strip (Duration + Resolution + Exact Pricing Formula) */}
-                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EFECE4] bg-[#FAF9F5] px-2.5 py-1.5">
+                              <div className={`flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EFECE4] bg-[#FAF9F5] px-2.5 py-1.5 ${settingsOpen ? "flex" : "hidden lg:flex"}`}>
                                 <div className="flex flex-wrap items-center gap-2">
                                   {isVideoCard && allowedDurations.length > 1 && (
-                                    <div className="inline-flex items-center gap-1">
+                                    <div className="inline-flex flex-wrap items-center gap-1">
                                       <span className="text-[10px] font-semibold text-[#8A8579]">
                                         {v3s.lenLabel}
                                       </span>
@@ -3260,7 +3338,7 @@ export function VisualAgentBoard({
                                               [card.cardId]: sec,
                                             }))
                                           }
-                                          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                                          className={`min-h-10 min-w-10 rounded-lg px-2 py-1 font-mono text-xs lg:min-h-0 lg:min-w-0 lg:px-1.5 lg:py-0.5 lg:text-[10px] font-bold transition ${
                                             activeDuration === sec
                                               ? 'bg-[#141413] text-[#FACC15]'
                                               : 'bg-white text-[#5C584F] hover:text-[#141413]'
@@ -3273,7 +3351,7 @@ export function VisualAgentBoard({
                                   )}
 
                                   {activeModelDef.resolutions.length > 1 && (
-                                    <div className="inline-flex items-center gap-1">
+                                    <div className="inline-flex flex-wrap items-center gap-1">
                                       <span className="text-[10px] font-semibold text-[#8A8579]">
                                         {v3s.resLabel}
                                       </span>
@@ -3308,7 +3386,7 @@ export function VisualAgentBoard({
                                               }
                                             }
                                           }}
-                                          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold transition ${
+                                          className={`min-h-10 min-w-10 rounded-lg px-2 py-1 font-mono text-xs lg:min-h-0 lg:min-w-0 lg:px-1.5 lg:py-0.5 lg:text-[10px] font-bold transition ${
                                             activeResolution === resOpt
                                               ? 'bg-[#141413] text-[#FACC15]'
                                               : 'bg-white text-[#5C584F] hover:text-[#141413]'
@@ -3331,7 +3409,7 @@ export function VisualAgentBoard({
                                     )}
                                 </div>
 
-                                <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
+                                <div className="hidden items-center gap-1.5 font-mono text-[10.5px] lg:flex">
                                   {isVideoCard && norm.flatDurationPricing ? (
                                     <span className="text-[9.5px] text-[#8A8579]">
                                       {v3s.perVideo}
@@ -3398,8 +3476,8 @@ export function VisualAgentBoard({
                                       });
                                     }
                                   }}
-                                  aria-label="Model selector"
-                                  className="max-w-[168px] truncate rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-[10.5px] font-semibold text-[#141413] focus:border-[#141413] focus:outline-none"
+                                  aria-label={studioText(locale, "cardModel")}
+                                  className={`${settingsOpen ? "block" : "hidden lg:block"} min-h-11 w-full lg:min-h-0 lg:w-auto lg:max-w-[168px] truncate rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-base lg:text-[10.5px] font-semibold text-[#141413] focus:border-[#141413] focus:outline-none`}
                                 >
                                   {paused.includes(activeModelDef.id) && (
                                     <option value={activeModelDef.id} disabled>
@@ -3422,18 +3500,15 @@ export function VisualAgentBoard({
                                   </optgroup>
                                 </select>
 
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex w-full flex-wrap items-center gap-1.5 max-lg:[&>button]:min-h-11 max-lg:[&>button]:flex-auto max-lg:[&>button]:justify-center max-lg:[&>button]:text-xs lg:w-auto">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      if (isSelected) {
+                                      if (isSelected && window.matchMedia('(min-width: 1024px)').matches) {
                                         setSelectedCard(null);
                                       } else {
-                                        setSelectedCard(card);
-                                        setAgentMode(activeModelDef.mediaType);
-                                        setPreferredModel(activeModelDef.id);
+                                        refineCard(card);
                                       }
-                                      setMobilePane('chat');
                                     }}
                                     className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                                       isSelected
@@ -3447,9 +3522,11 @@ export function VisualAgentBoard({
 
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setExpandedPromptCardId(promptOpen ? null : card.cardId)
-                                    }
+                                    aria-expanded={promptOpen}
+                                    onClick={() => {
+                                      setExpandedPromptCardId(promptOpen ? null : card.cardId);
+                                      if (!promptOpen) setSettingsCardId(null);
+                                    }}
                                     className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                                       promptOpen
                                         ? 'border-[#141413] bg-[#FAF9F5] text-[#141413]'
@@ -3457,7 +3534,7 @@ export function VisualAgentBoard({
                                     }`}
                                   >
                                     <SlidersHorizontal className="h-3 w-3" />
-                                    Prompt
+                                    {studioText(locale, 'editPrompt')}
                                   </button>
 
                                   {(renderState.status === 'completed' ||
@@ -3781,18 +3858,9 @@ export function VisualAgentBoard({
         />
       )}
 
-      {/* Fullscreen Image Lightbox */}
-      {lightboxUrl && (
-        <div
-          onClick={() => setLightboxUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-xs"
-        >
-          <img
-            src={lightboxUrl}
-            alt="Full preview"
-            className="max-h-[90vh] max-w-[90vw] rounded-2xl object-contain shadow-2xl"
-          />
-        </div>
+      {previewId && (
+        <BoardPreview images={previewImages} activeId={previewId}
+          onChange={setPreviewId} onRefine={refineCard} />
       )}
       {/* Free Multi-Scene FFmpeg Video Stitcher Modal */}
       {stitchModalOpen && (
