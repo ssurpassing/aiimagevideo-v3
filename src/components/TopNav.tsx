@@ -132,7 +132,8 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
       <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
         <Link
           href="/"
-          className="flex min-w-0 shrink-0 items-center gap-2"
+          aria-label="AIImageVideo"
+          className="flex min-w-0 items-center gap-2"
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#141413] text-[#FACC15]">
             <svg
@@ -149,8 +150,8 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
               <circle cx="18.8" cy="5.5" r="2" fill="currentColor" stroke="none" />
             </svg>
           </div>
-          <div className="flex items-center gap-1">
-            <span className="font-display text-[13px] font-bold tracking-tight text-[#141413] sm:text-sm">
+          <div className={user?.authenticated ? "hidden items-center gap-1 min-[440px]:flex md:hidden lg:flex" : "flex min-w-0 items-center gap-1 md:hidden lg:flex"}>
+            <span className="truncate font-display text-[13px] font-bold tracking-tight text-[#141413] sm:text-sm">
               AIImageVideo
             </span>
             <span className="hidden rounded-md bg-[#FEF08A] px-1 py-0.5 font-mono text-[9.5px] font-bold text-[#141413] sm:inline sm:px-1.5 sm:text-[10px]">
@@ -159,7 +160,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1 rounded-xl border border-[#E7E4DC] bg-white p-1 md:flex">
+        <nav className="hidden items-center gap-1 rounded-xl border border-[#E7E4DC] bg-white p-1 md:flex md:max-w-full md:min-w-0 md:overflow-x-auto">
           {items.map((item) => {
             const Icon = item.icon;
             const active = item.match(pathname);
@@ -198,7 +199,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
             </button>
 
             {langOpen && (
-              <div className="absolute right-0 z-50 mt-1.5 w-40 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white p-1.5 shadow-xl">
+              <div className="absolute right-0 z-50 mt-1.5 w-40 max-sm:fixed max-sm:left-3 max-sm:right-auto max-sm:top-14 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white p-1.5 shadow-xl">
                 {languages.map((item) => {
                   const active = item.code === locale;
                   return (
@@ -233,7 +234,7 @@ export function TopNav({ user }: { user?: NavUserSummary | null }) {
                 className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-[#E7E4DC] bg-white px-2 text-xs font-semibold text-[#141413] transition hover:border-[#141413] sm:h-8 sm:gap-1.5 sm:px-2.5"
               >
                 <Coins className="h-3.5 w-3.5 text-[#CA8A04]" />
-                <span className="font-mono text-[11.5px] sm:text-xs">
+                <span className="max-w-[5rem] truncate font-mono text-[11.5px] sm:max-w-none sm:text-xs">
                   {(liveBalance ?? user.balance ?? 0).toLocaleString()}
                 </span>
                 {user.planName && (

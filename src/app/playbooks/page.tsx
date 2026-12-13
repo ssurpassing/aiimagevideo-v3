@@ -67,12 +67,12 @@ export default async function PlaybooksPage({
     <div className="min-h-screen bg-[#F9F8F4]">
       <TopNav user={navUser} />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
         {/* Editorial SEO Masthead */}
-        <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <section className="rounded-3xl border border-[#E7E4DC] bg-white p-4 sm:p-8">
+          <div className="flex flex-col justify-between gap-3 sm:gap-6 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
-              <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-1 text-xs font-semibold text-[#9A6700]">
+              <div className="mb-2.5 hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-1 text-xs font-semibold text-[#9A6700]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {tx.badge}
               </div>
@@ -94,13 +94,14 @@ export default async function PlaybooksPage({
           </div>
 
           {/* Search & Vertical Filter Bar */}
-          <form method="GET" action="/playbooks" className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
-            <div className="relative flex-1 max-w-lg">
+          <form method="GET" action="/playbooks" className="mt-4 flex gap-2 sm:mt-6 sm:gap-3">
+            <div className="relative min-w-0 flex-1 max-w-lg">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A756A]" />
               <input
                 type="text"
                 name="q"
                 defaultValue={q}
+                aria-label={tx.searchPlaceholder}
                 placeholder={tx.searchPlaceholder}
                 className="h-10 w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F5] py-2 pl-10 pr-4 text-base text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none sm:text-xs"
               />
@@ -109,14 +110,14 @@ export default async function PlaybooksPage({
             </div>
             <button
               type="submit"
-              className="h-10 rounded-xl bg-[#141413] px-5 text-xs font-semibold text-white hover:bg-[#2A2A26]"
+              className="h-10 rounded-xl bg-[#141413] px-3 sm:px-5 text-xs font-semibold text-white hover:bg-[#2A2A26]"
             >
               {tx.searchBtn}
             </button>
           </form>
 
           <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2">
               {[
                 { id: 'all', label: tx.mediaAll },
                 { id: 'image', label: tx.mediaImage },
@@ -132,7 +133,7 @@ export default async function PlaybooksPage({
                   <Link
                     key={m.id}
                     href={href}
-                    className={`inline-flex min-h-[36px] shrink-0 items-center rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex min-h-10 items-center justify-center text-balance rounded-xl border px-1 py-1.5 text-center text-[11px] font-bold [overflow-wrap:anywhere] sm:min-h-9 sm:px-3.5 sm:text-xs transition ${
                       active
                         ? 'border-[#141413] bg-[#FEF08A] text-[#141413]'
                         : 'border-[#E7E4DC] bg-white text-[#4E4A42] hover:border-[#141413]'
@@ -171,7 +172,7 @@ export default async function PlaybooksPage({
         </section>
 
         {/* Playbook Grid */}
-        <section className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <section className="mt-4 sm:mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((pb) => {
             const img = pb.previewImageUrl || pb.referenceImageUrl;
             return (
@@ -207,7 +208,7 @@ export default async function PlaybooksPage({
                 </Link>
 
                 <div className="flex flex-1 flex-col p-4">
-                  <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
                     <div className="flex items-center gap-1.5">
                       <span
                         className={`rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase ${
@@ -222,7 +223,7 @@ export default async function PlaybooksPage({
                         {tx.verticals[pb.vertical] || pb.vertical}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-[#7A756A]">{pb.modelFamily}</span>
+                    <span className="break-all font-mono text-[10px] text-[#7A756A]">{pb.modelFamily}</span>
                   </div>
 
                   <Link href={`/playbooks/${pb.slug}`}>

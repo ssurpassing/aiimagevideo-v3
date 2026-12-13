@@ -243,12 +243,12 @@ export function LandingPage({
       <section className="relative overflow-hidden border-b border-[#E7E4DC] dot-grid">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#F9F8F4]/35 via-[#F9F8F4]/75 to-[#F9F8F4]" />
 
-        <div className="relative mx-auto max-w-[1320px] px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
+        <div className="relative mx-auto max-w-[1320px] px-4 pb-10 pt-6 sm:pb-16 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
           {/* Top Eyebrow */}
           <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
             <Link
               href="/playbooks"
-              className="group mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#3D3A33] shadow-xs transition hover:border-[#141413] sm:mb-6 sm:text-xs"
+              className="group mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#3D3A33] shadow-xs transition hover:border-[#141413] sm:mb-6 sm:text-xs"
             >
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
               <span className="text-balance">
@@ -257,13 +257,13 @@ export function LandingPage({
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#CA8A04] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
 
-            <h1 className="text-balance font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-[#141413] sm:text-5xl sm:leading-[1.08] lg:text-[58px]">
+            <h1 className="text-balance font-display text-[clamp(1.625rem,7.6vw,2.25rem)] font-bold leading-[1.15] tracking-[-0.03em] text-[#141413] sm:text-5xl sm:leading-[1.08] lg:text-[58px]">
               {t.landing.heroLine1}
               <br />
               {t.landing.heroLine2Pre}{' '}
-              <span className="relative inline-block">
+              <span className="relative box-decoration-clone bg-[linear-gradient(transparent_70%,#FEF08A_70%,#FEF08A_94%,transparent_94%)] sm:inline-block sm:bg-none">
                 <span className="relative z-10">{t.landing.heroHighlight}</span>
-                <span className="absolute inset-x-0 bottom-1 -z-0 h-2.5 rounded-sm bg-[#FEF08A] sm:bottom-1.5 sm:h-3" />
+                <span className="absolute inset-x-0 bottom-1 hidden sm:block -z-0 h-2.5 rounded-sm bg-[#FEF08A] sm:bottom-1.5 sm:h-3" />
               </span>
               {t.landing.heroLine2Post ? ` ${t.landing.heroLine2Post}` : ''}
             </h1>
@@ -275,7 +275,7 @@ export function LandingPage({
             {/* Interactive Hero Studio Launcher */}
             <form
               onSubmit={handleSubmit}
-              className="mt-7 w-full max-w-3xl rounded-2xl border-2 border-[#141413] bg-white p-2 shadow-[0_20px_50px_-24px_rgba(20,20,19,0.28)] sm:mt-8"
+              className="mt-5 w-full max-w-3xl rounded-2xl border-2 border-[#141413] bg-white p-2 shadow-[0_20px_50px_-24px_rgba(20,20,19,0.28)] sm:mt-8"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="flex flex-1 items-center gap-2.5 px-3 py-2 sm:py-1.5">
@@ -284,7 +284,7 @@ export function LandingPage({
                     value={heroMission}
                     onChange={(e) => setHeroMission(e.target.value)}
                     placeholder={t.landing.inputPlaceholder}
-                    className="w-full bg-transparent text-base text-[#141413] placeholder:text-[#8E897E] focus:outline-none sm:text-sm"
+                    className="min-w-0 w-full bg-transparent text-base text-[#141413] placeholder:text-[#8E897E] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <button

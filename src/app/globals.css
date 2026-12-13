@@ -49,6 +49,24 @@ body.studio-active-board .mobile-bottom-nav {
   }
 }
 
+/* Keep the message and send button in view when the software keyboard opens. */
+@media (max-width: 1023px) {
+  .studio-short .studio-chat-entry:has(textarea:focus) .studio-chat-modes,
+  .studio-short .studio-chat-entry:has(textarea:focus) .studio-chat-options {
+    display: none;
+  }
+
+  .studio-chat-entry {
+    max-height: calc(min(100dvh, var(--studio-height, 100dvh)) - 7.25rem);
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 510px) {
+  .studio-chat-entry:has(textarea:focus) :is(.studio-chat-modes, .studio-chat-options) {
+    display: none;
+  }
+}
+
 .studio-surface {
   background: #FFFFFF;
   border: 1px solid #E7E4DC;

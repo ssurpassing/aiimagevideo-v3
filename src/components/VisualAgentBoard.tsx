@@ -1005,7 +1005,9 @@ export function VisualAgentBoard({
     setCommandInput('');
     writeEmptyDraft(null);
     setGlobalNotice('');
-    if (!conversationOnly(text)) setCanvasTab('concepts');
+    const discussion = conversationOnly(text);
+    setMobilePane(discussion ? 'chat' : 'canvas');
+    if (!discussion) setCanvasTab('concepts');
 
     track(effectiveMode === 'direct' ? 'direct' : 'plan');
     await sendMessage({ text }, { body: { workflowMode: effectiveMode } });
@@ -1023,6 +1025,7 @@ export function VisualAgentBoard({
         if (typeof window !== 'undefined' && window.location.search) {
           window.history.replaceState({}, '', '/studio');
         }
+        setMobilePane(conversationOnly(clean) ? 'chat' : 'canvas');
         track('plan');
         void sendMessage({ text: clean }, { body: { workflowMode: 'plan' } });
         setTimeout(fetchSessions, 1500);
@@ -1427,6 +1430,7 @@ export function VisualAgentBoard({
 
       setSessionId(id);
       setLoadedBoard(validBoard);
+      setMobilePane(validBoard ? 'canvas' : 'chat');
       setWorkflowMode(nextWorkflowMode);
       setAgentMode(nextAgentMode);
       setPreferredModel(nextPreferredModel);
@@ -1642,19 +1646,37 @@ export function VisualAgentBoard({
     return st === 'idle' || st === 'failed';
   }).length;
 
+  // A reply without a board (including a clarification) lives in the chat pane.
+  useEffect(() => {
+    if (messages.length && !isRunning && !board) setMobilePane('chat');
+  }, [messages.length, isRunning, board]);
+
   // Hide the fixed mobile bottom tab bar while inside an active Studio chat/board so the composer gets full viewport height
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.body.classList.toggle('studio-active-board', hasBoardActivity);
+    if (!hasBoardActivity) return;
+    document.body.classList.add('studio-active-board');
+    const viewport = window.visualViewport;
+    const fitKeyboard = () => {
+      if (!viewport || viewport.scale > 1.01) return;
+      document.body.classList.toggle('studio-short', viewport.height < 510);
+      document.body.style.setProperty('--studio-height', Math.round(viewport.height) + 'px');
+    };
+    fitKeyboard();
+    window.addEventListener('resize', fitKeyboard);
+    viewport?.addEventListener('resize', fitKeyboard);
     return () => {
-      document.body.classList.remove('studio-active-board');
+      window.removeEventListener('resize', fitKeyboard);
+      viewport?.removeEventListener('resize', fitKeyboard);
+      document.body.style.removeProperty('--studio-height');
+      document.body.classList.remove('studio-active-board', 'studio-short');
     };
   }, [hasBoardActivity]);
 
   return (
     <div
       className={`relative flex flex-col bg-[#F7F6F1] ${
-        hasBoardActivity ? 'h-[calc(100dvh-3.5rem)] overflow-hidden' : 'dot-grid min-h-[calc(100dvh-3.5rem)]'
+        hasBoardActivity ? 'h-[calc(min(100dvh,var(--studio-height,100dvh))-3.5rem)] overflow-hidden lg:h-[calc(100dvh-3.5rem)]' : 'dot-grid min-h-[calc(100dvh-3.5rem)]'
       }`}
     >
       {/* Hidden pollers for any in-flight card renders */}
@@ -1802,7 +1824,7 @@ export function VisualAgentBoard({
                         setSessions((prev) => prev.filter((x) => x.id !== s.id));
                         if (s.id === sessionId) handleNewBoard();
                       }}
-                      className="opacity-0 hover:text-rose-400 group-hover:opacity-100"
+                      className="p-2 hover:text-rose-400 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1839,17 +1861,17 @@ export function VisualAgentBoard({
             </div>
           </div>
 
-          <main className="mx-auto w-full max-w-[1520px] flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-            <div className="mx-auto max-w-5xl space-y-7 py-1 sm:space-y-8 sm:py-2">
+          <main className="mx-auto w-full max-w-[1520px] flex-1 px-3 pb-8 pt-3 sm:px-6 sm:pb-16 sm:pt-6 lg:px-8">
+            <div className="mx-auto max-w-5xl space-y-4 py-1 sm:space-y-8 sm:py-2">
               <div className="text-center">
-                <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[#E6E3DA] bg-white px-3.5 py-1.5 text-[11.5px] font-semibold text-[#5C584F] shadow-2xs sm:py-1 sm:text-xs">
+                <div className="mb-3 hidden max-w-full items-center gap-2 rounded-full sm:inline-flex border border-[#E6E3DA] bg-white px-3.5 py-1.5 text-[11.5px] font-semibold text-[#5C584F] shadow-2xs sm:py-1 sm:text-xs">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
                   <span className="text-balance">{t.studio.badge}</span>
                 </div>
-                <h1 className="text-balance font-display text-[26px] font-bold leading-tight tracking-tight text-[#141413] sm:text-5xl">
+                <h1 className="text-balance font-display text-[clamp(1.25rem,5.9vw,1.625rem)] font-bold leading-tight tracking-tight text-[#141413] sm:text-5xl">
                   {t.studio.headline}
                 </h1>
-                <p className="mx-auto mt-2.5 max-w-2xl text-[13px] leading-relaxed text-[#5C584F] sm:mt-3 sm:text-sm">
+                <p className="mx-auto mt-2 max-w-2xl text-[13px] leading-5 text-[#5C584F] max-[359px]:hidden sm:mt-3 sm:leading-relaxed sm:text-sm">
                   {t.studio.sub}
                 </p>
               </div>
@@ -2060,9 +2082,9 @@ export function VisualAgentBoard({
         </>
       ) : (
         /* ================= ACTIVE PLAN A: HUMAN-FIRST SPLIT-PANE STUDIO ================= */
-        <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
           {/* Mobile View Switcher (< lg only) */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#E6E3DA] bg-white px-3 py-2 lg:hidden">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E6E3DA] bg-white px-2 py-2 lg:hidden">
             <div className="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"
@@ -2073,11 +2095,11 @@ export function VisualAgentBoard({
                 <FolderKanban className="h-3.5 w-3.5 text-[#CA8A04]" />
                 <span className="font-mono text-[11px]">{sessions.length}</span>
               </button>
-              <div className="inline-flex h-9 items-center rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5 text-xs font-bold">
+              <div className="inline-flex min-h-10 min-w-0 items-center rounded-xl border border-[#E7E4DC] bg-[#FAF9F5] p-0.5 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setMobilePane('chat')}
-                  className={`h-8 rounded-lg px-3 transition ${
+                  className={`min-h-9 rounded-lg px-2 transition ${
                     mobilePane === 'chat' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
                   }`}
                 >
@@ -2086,7 +2108,7 @@ export function VisualAgentBoard({
                 <button
                   type="button"
                   onClick={() => setMobilePane('canvas')}
-                  className={`h-8 rounded-lg px-3 transition ${
+                  className={`min-h-9 rounded-lg px-2 transition ${
                     mobilePane === 'canvas' ? 'bg-[#141413] text-[#FACC15]' : 'text-[#5C584F]'
                   }`}
                 >
@@ -2100,18 +2122,18 @@ export function VisualAgentBoard({
               className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#141413] px-3 text-[11.5px] font-bold text-white"
             >
               <Plus className="h-3.5 w-3.5 text-[#FACC15]" />
-              {t.studio.newBoard}
+              <span className="max-[480px]:sr-only">{t.studio.newBoard}</span>
             </button>
           </div>
 
           {/* ---------------- LEFT PANE: PERMANENT AI CREATIVE DIRECTOR CHAT ---------------- */}
           <aside
-            className={`flex h-full w-full shrink-0 flex-col border-r border-[#E6E3DA] bg-white lg:w-[400px] xl:w-[430px] ${
+            className={`min-h-0 w-full flex-1 flex-col border-r border-[#E6E3DA] bg-white lg:h-full lg:flex-none lg:w-[400px] xl:w-[430px] ${
               mobilePane === 'chat' ? 'flex' : 'hidden lg:flex'
             }`}
           >
             {/* Slim Chat Pane Header */}
-            <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#EFECE4] px-3.5">
+            <div className="hidden h-12 shrink-0 items-center justify-between border-b border-[#EFECE4] px-3.5 lg:flex">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -2149,7 +2171,7 @@ export function VisualAgentBoard({
             </div>
 
             {/* Scrollable Human Conversation Timeline */}
-            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [overflow-wrap:anywhere] sm:px-4">
               {messages.map((m, idx) => {
                 const text = (m.parts || [])
                   .filter((p) => p.type === 'text')
@@ -2358,7 +2380,7 @@ export function VisualAgentBoard({
             </div>
 
             {/* Docked Sidebar Composer (never overlaps the right canvas!) */}
-            <div className="shrink-0 border-t border-[#EFECE4] bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+            <div className="studio-chat-entry shrink-0 border-t border-[#EFECE4] bg-white p-3 max-lg:pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
               <AgentComposer
                 variant="sidebar"
                 value={commandInput}
@@ -2397,13 +2419,13 @@ export function VisualAgentBoard({
 
           {/* ---------------- RIGHT PANE: CALM TABBED VISUAL STUDIO CANVAS ---------------- */}
           <section
-            className={`dot-grid flex h-full flex-1 flex-col overflow-hidden bg-[#F7F6F1] ${
+            className={`dot-grid min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:h-full bg-[#F7F6F1] ${
               mobilePane === 'canvas' ? 'flex' : 'hidden lg:flex'
             }`}
           >
             {/* Clean Canvas Top Bar: Project Title + 3 Focused View Tabs */}
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#E6E3DA] bg-[#F7F6F1]/95 px-4 py-2.5 backdrop-blur-md">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#E6E3DA] bg-[#F7F6F1]/95 px-2 sm:px-4 py-2.5 backdrop-blur-md">
+              <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex">
                 <h2 className="truncate font-display text-sm font-bold text-[#141413]">
                   {board?.boardTitle || ui.composingTitle}
                 </h2>
@@ -2415,7 +2437,7 @@ export function VisualAgentBoard({
               </div>
 
               {/* Right Controls: Free Video Stitcher + 3 Focused View Tabs */}
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
                 {user.authenticated && (
                   <button
                     type="button"
@@ -2424,7 +2446,7 @@ export function VisualAgentBoard({
                     title={studioText(locale, 'stitch')}
                   >
                     <Scissors className="h-3.5 w-3.5" />
-                    <span>{v3s.stitchFilm}</span>
+                    <span className="max-sm:sr-only">{v3s.stitchFilm}</span>
                     {boardVideoClips.length > 0 && (
                       <span className="rounded-md bg-[#141413] px-1.5 py-0.5 font-mono text-[10px] text-[#FACC15]">
                         {boardVideoClips.length}
@@ -2437,7 +2459,7 @@ export function VisualAgentBoard({
                 <button
                   type="button"
                   onClick={() => setCanvasTab('concepts')}
-                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                  className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1.5 transition sm:min-h-0 sm:px-2.5 ${
                     canvasTab === 'concepts'
                       ? 'bg-[#141413] text-[#FACC15]'
                       : 'text-[#5C584F] hover:text-[#141413]'
@@ -2452,7 +2474,7 @@ export function VisualAgentBoard({
                 <button
                   type="button"
                   onClick={() => setCanvasTab('strategy')}
-                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                  className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1.5 transition sm:min-h-0 sm:px-2.5 ${
                     canvasTab === 'strategy'
                       ? 'bg-[#141413] text-[#FACC15]'
                       : 'text-[#5C584F] hover:text-[#141413]'
@@ -2464,7 +2486,7 @@ export function VisualAgentBoard({
                 <button
                   type="button"
                   onClick={() => setCanvasTab('references')}
-                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                  className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1.5 transition sm:min-h-0 sm:px-2.5 ${
                     canvasTab === 'references'
                       ? 'bg-[#141413] text-[#FACC15]'
                       : 'text-[#5C584F] hover:text-[#141413]'
@@ -2481,7 +2503,7 @@ export function VisualAgentBoard({
             </header>
 
             {/* Scrollable Canvas Stage */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-7 sm:py-5">
               {/* ============ TAB 1: CONCEPTS & RENDERS (DEFAULT, ULTRA CLEAN!) ============ */}
               {canvasTab === 'concepts' && (
                 <div className="mx-auto max-w-5xl space-y-5">

@@ -116,7 +116,7 @@ export default function PricingPage() {
   return (
     <div className="min-h-screen bg-[#F9F8F4]">
       <TopNav user={navUser} />
-      <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-12">
         {/* Header */}
         <div className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F3E1A0] bg-[#FEFCE8] px-3 py-1 text-xs font-semibold text-[#9A6700]">
@@ -130,7 +130,7 @@ export default function PricingPage() {
           <p className="mx-auto mt-2.5 max-w-2xl text-sm text-[#5C584F]">{tx.subtitle}</p>
 
           {/* Monthly / Yearly Toggle + Quick Jump to Credit Packs */}
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:mt-7 sm:gap-3">
             <div className="inline-flex items-center rounded-2xl border border-[#E2DFD5] bg-white p-1 shadow-2xs">
               <button
                 type="button"
