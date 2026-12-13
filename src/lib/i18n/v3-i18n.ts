@@ -69,6 +69,8 @@ export type V3ExtraI18n = {
       busyAdvice: string;
       timeoutTitle: string;
       timeoutAdvice: string;
+      personTitle: string;
+      personAdvice: string;
       safetyTitle: string;
       safetyAdvice: string;
       refTitle: string;
@@ -172,6 +174,8 @@ const ZH: V3ExtraI18n = {
       busyAdvice: '系统已自动全额退还积分（本次不扣费）。可直接重试，或一键切换下方更稳、更省积分的替代模型。',
       timeoutTitle: '上游生成响应超时',
       timeoutAdvice: '系统已自动全额退还积分。建议直接重试，或切换响应更快的替代模型继续生成。',
+      personTitle: '所选模型不支持这类真人素材',
+      personAdvice: '这是当前生成服务返回的限制，请检查人物素材和使用场景。',
       safetyTitle: '提示词或参考图触发了上游安全审核',
       safetyAdvice: '请核对场景、主体和参考图，在提示词编辑器中明确创作意图后再提交。',
       refTitle: '该模型需要先上传 1 张参考图',
@@ -292,6 +296,8 @@ const EN: V3ExtraI18n = {
       busyAdvice: 'Credits were automatically refunded. Retry now or switch to a fast, affordable alternative below in 1 click.',
       timeoutTitle: 'Generation request timed out',
       timeoutAdvice: 'Credits were automatically refunded. Retry or switch to a faster model below.',
+      personTitle: 'This model does not support this person reference',
+      personAdvice: 'The selected generation service reported this restriction. Review the reference and intended use.',
       safetyTitle: 'Blocked by upstream safety filter',
       safetyAdvice: 'Review the scene, subject and reference images. Clarify the intended scene in the prompt editor before submitting again.',
       refTitle: 'This model requires a reference image',
@@ -464,6 +470,8 @@ const JA: V3ExtraI18n = {
       busyAdvice: 'クレジットは自動返還されました。再試行するか、下の高速・低コストな代替モデルに切り替えてください。',
       timeoutTitle: '生成リクエストがタイムアウトしました',
       timeoutAdvice: 'クレジットは自動返還されました。再試行または高速モデルをお試しください。',
+      personTitle: 'このモデルでは人物素材を使用できません',
+      personAdvice: '生成サービスからの制限です。素材と用途をご確認ください。',
       safetyTitle: '安全フィルターによりブロックされました',
       safetyAdvice: '被写体、場面、参考画像を確認し、意図を明確にしてから再送信してください。',
       refTitle: 'このモデルには参考画像が必要です',
@@ -636,6 +644,8 @@ const KO: V3ExtraI18n = {
       busyAdvice: '크레딧이 자동 환불되었습니다. 바로 재시도하거나 아래 빠르고 저렴한 대체 모델로 전환해 보세요.',
       timeoutTitle: '생성 요청 시간이 초과되었습니다',
       timeoutAdvice: '크레딧이 자동 환불되었습니다. 재시도하거나 더 빠른 모델로 전환해 보세요.',
+      personTitle: '이 모델에서는 해당 인물 자료를 지원하지 않습니다',
+      personAdvice: '생성 서비스에서 반환한 제한입니다. 자료와 사용 목적을 확인하세요.',
       safetyTitle: '안전 필터에 의해 차단되었습니다',
       safetyAdvice: '장면과 피사체, 참고 이미지를 확인하고 의도를 명확하게 작성한 뒤 다시 제출하세요.',
       refTitle: '이 모델은 참고 이미지가 필요합니다',
@@ -808,6 +818,8 @@ const ES: V3ExtraI18n = {
       busyAdvice: 'Tus créditos se reembolsaron automáticamente. Reintenta o cambia a una alternativa rápida abajo.',
       timeoutTitle: 'Tiempo de espera agotado',
       timeoutAdvice: 'Tus créditos se reembolsaron automáticamente. Reintenta o prueba un modelo más rápido.',
+      personTitle: 'Este modelo no admite esta referencia personal',
+      personAdvice: 'Es una restricción del servicio de generación. Revisa la referencia y su uso.',
       safetyTitle: 'Bloqueado por filtro de seguridad',
       safetyAdvice: 'Revisa la escena, el sujeto y las referencias. Aclara tu intención antes de volver a enviar.',
       refTitle: 'Este modelo requiere una imagen de referencia',
@@ -980,6 +992,8 @@ const FR: V3ExtraI18n = {
       busyAdvice: 'Vos crédits ont été remboursés automatiquement. Réessayez ou passez sur une alternative ci-dessous.',
       timeoutTitle: 'Délai d’attente dépassé',
       timeoutAdvice: 'Vos crédits ont été remboursés. Réessayez ou choisissez un modèle plus rapide.',
+      personTitle: 'Ce modèle refuse cette référence de personne',
+      personAdvice: 'Le service de génération signale cette restriction. Vérifiez la référence et son usage.',
       safetyTitle: 'Bloqué par le filtre de sécurité',
       safetyAdvice: 'Vérifiez la scène, le sujet et les références. Précisez votre intention avant de renvoyer la demande.',
       refTitle: 'Ce modèle nécessite une image de référence',

@@ -1860,6 +1860,7 @@ const opsLabels: Record<string,string[]> = {
   kbThumb: ["缩略图","Thumbnail","サムネイル","썸네일","Miniatura","Miniature"],
   directorFilter: ['文本服务返回内容过滤', 'Text provider reported a content filter'],
   possibleDecline: ['疑似文本模型拒答（根据回复推断）', 'Possible director refusal (inferred from reply)'],
+  personLimit: ['所选生成模型不支持此真人素材', 'Selected media model declined this person reference'],
   mediaFilter: ['生成服务返回内容审核错误', 'Media provider reported a content restriction'],
   chatFiltered: ['文本服务未能处理这条描述。请说明你想保留的主体、场景和用途，我可以继续帮你调整方案。','The text service filtered this request. Tell me which subject, setting and purpose to preserve so we can revise the brief.','テキストサービスの審査で処理できませんでした。残したい被写体、場面、用途を教えてください。','텍스트 서비스의 검토로 처리되지 않았습니다. 유지할 대상, 장면, 용도를 알려 주세요.','El filtro del servicio de texto detuvo la solicitud. Indica el sujeto, la escena y el propósito que quieres conservar.','Le filtre du service de texte a arrêté cette demande. Indiquez le sujet, la scène et le but à conserver.'],
   chatAsk: ["这次作品要用在哪里，主要想打动谁？","Where will this appear, and who should it reach?","用途とターゲットを教えてください。","용도와 대상은 누구인가요?","¿Dónde se publicará y a quién se dirige?","Où sera diffusée la création et à qui s’adresse-t-elle ?"],

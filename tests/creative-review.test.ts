@@ -63,12 +63,34 @@ test('admin labels use assistant replies and provider signals only', () => {
     [null, 'possibleDecline', null, 'directorFilter', null],
   );
   assert.deepEqual(
-    view.renders.map((r) => r.filtered),
-    [true, false, false],
+    view.renders.map((r) => r.review),
+    ['mediaFilter', null, null],
   );
   assert.ok(!JSON.stringify(view).includes('private metadata'));
   assert.ok(possibleDirectorDecline('抱歉，我无法帮助制作涉及真人隐私的画面。'));
   assert.ok(!possibleDirectorDecline('I cannot generate this because your balance is low.'));
   for (const lang of ['zh', 'en', 'ja', 'ko', 'fr', 'es'] as const)
     assert.notEqual(opsText(lang, 'chatFiltered'), 'chatFiltered');
+});
+
+test('real-person compatibility is reported only for failed media tasks, never from prompts', () => {
+  const { renders } = presentCreation(
+    {
+      renders: [
+        { status: 'failed', error: 'This model does not support real people in reference photos' },
+        { status: 'failed', error: '该服务暂不支持真人参考图' },
+        { status: 'completed', prompt: 'Wedding portrait of real people' },
+        {
+          status: 'failed',
+          prompt: 'real people are not supported',
+          error: 'Image resolution not supported',
+        },
+      ],
+    },
+    '',
+  );
+  assert.deepEqual(
+    renders.map((r) => r.review),
+    ['personLimit', 'personLimit', null, null],
+  );
 });

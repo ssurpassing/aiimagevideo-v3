@@ -1,4 +1,4 @@
-import { isContentFilterError, possibleDirectorDecline } from '@/lib/ai/creative-review';
+import { isContentFilterError, isPersonReferenceLimit, possibleDirectorDecline } from '@/lib/ai/creative-review';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -135,7 +135,8 @@ export function presentCreation(row: Record<string, unknown>, domain: string) {
         model: text(t.model),
         video: t.media === 'video',
         status: text(t.status),
-        filtered: t.status === 'failed' && isContentFilterError(t.error),
+        review: t.status !== 'failed' ? null : isContentFilterError(t.error) ? 'mediaFilter'
+          : isPersonReferenceLimit(text(t.error)) ? 'personLimit' : null,
         credits: Number(t.credits),
         prompt: text(t.prompt),
         title: text(opts.title),

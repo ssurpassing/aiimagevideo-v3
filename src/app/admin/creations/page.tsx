@@ -197,7 +197,7 @@ function Detail({ detail }: { detail: Target }) {
                 <header>
                   <b>{modelName(r.model)}</b>
                   <b data-state={r.status}>{t(r.status)}</b>
-                  {r.filtered && <small className="font-semibold text-amber-800">{t('mediaFilter')}</small>}
+                  {r.review && <small className="font-semibold text-amber-800">{t(r.review)}</small>}
                   <time>{date(r.at)}</time>
                 </header>
                 <small>

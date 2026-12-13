@@ -2,7 +2,7 @@
 
 import { BoardPreview } from './BoardPreview';
 import { PlaybookImage } from '@/components/PlaybookImage';
-import { isContentFilterError } from '@/lib/ai/creative-review';
+import { isContentFilterError, isPersonReferenceLimit } from '@/lib/ai/creative-review';
 import { conversationOnly } from '@/lib/ai/conversation';
 import { opsText } from '@/lib/i18n/ui-extra';
 import { track } from './UsageEvents';
@@ -237,6 +237,10 @@ function formatFriendlyRenderError(
     lower.includes('busy')
   ) {
     return { title: errs.busyTitle, advice: errs.busyAdvice, technical };
+  }
+
+  if (isPersonReferenceLimit(technical)) {
+    return { title: errs.personTitle, advice: errs.personAdvice, technical };
   }
 
   if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('aborted')) {
@@ -3086,7 +3090,7 @@ export function VisualAgentBoard({
                                   renderState.error,
                                   v3s.errors
                                 );
-                                const filtered = isContentFilterError(friendly.technical);
+                                const filtered = isContentFilterError(friendly.technical) || isPersonReferenceLimit(friendly.technical);
                                 const fallbackModels = filtered ? [] : getFallbackModelsForCard(
                                   activeModelDef.id,
                                   activeModelDef.mediaType,
