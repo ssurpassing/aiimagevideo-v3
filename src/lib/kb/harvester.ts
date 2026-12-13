@@ -1,3 +1,4 @@
+import { resolveMedia, persistCover, reusableCover } from './covers';
 import { feeds, interleave } from './sources';
 import { getModelDefinition } from '@/lib/ai/model-catalog';
 import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
@@ -265,6 +266,7 @@ type Candidate = {
   desc: string;
   ratio?: string;
   refImage?: string;
+  videoUrl?: string;
   author?: string;
   sourceUrl?: string;
 };
@@ -312,18 +314,22 @@ function parseGitHubMarkdown(markdown: string, src: Source) {
       if (italic?.[1]) desc = italic[1].trim();
     }
 
-    const imgs = [
-      ...Array.from(body.matchAll(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi)).map((m) => m[1]),
-      ...Array.from(body.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi)).map((m) => m[1]),
-    ].filter(
-      (u) =>
-        (/^https?:\/\//i.test(u) || (src.repo.startsWith('zenlee123/') && u.startsWith('images/'))) &&
-        !u.includes('img.shields.io') &&
-        !u.includes('trendshift.io') &&
-        !u.includes('badge.svg'),
-    );
-
-    const refImage = imgs.length === 2 ? imgs[1] : imgs[0] || '';
+    const imgs = Array.from(
+      body.matchAll(/<img[^>]+\bsrc=["']([^"']+)["'][^>]*>|!\[[^\]]*\]\(([^)\s]+)\)/gi),
+    )
+      .map((m) => resolveMedia(m[1] || m[2], src))
+      .filter(Boolean);
+    let refImage = imgs.length === 2 ? imgs[1] : imgs[0] || '';
+    if (!refImage && src.repo === 'flaqai/awesome-nano-banana-prompts') {
+      const example = /LUMA TEA/i.test(promptText)
+        ? 'luma-tea-poster'
+        : /how a heat pump moves heat/i.test(promptText)
+          ? 'heat-pump-infographic'
+          : '';
+      const file = 'assets/examples/' + example + '.png';
+      if (example && markdown.includes(file)) refImage = resolveMedia(file, src);
+    }
+    const videoUrl = resolveMedia(body.match(/\]\(([^)\s]+\.mp4)\)/i)?.[1] || '', src);
     let author = src.repo.split('/')[0];
     let sourceUrl = `https://github.com/${src.repo}/blob/${src.branch}/${src.filePath}`;
 
@@ -336,7 +342,7 @@ function parseGitHubMarkdown(markdown: string, src: Source) {
     const ratio =
       body.match(/alt="Aspect ratio-(\d+:\d+)"/i)?.[1] ||
       body.match(/^[^\n]{0,25}\b(16:9|9:16|1:1|3:4|4:5|4:3)\b/m)?.[1];
-    results.push({ title, promptText, desc, ratio, refImage, author, sourceUrl });
+    results.push({ title, promptText, desc, ratio, refImage, videoUrl, author, sourceUrl });
   }
   return results;
 }
@@ -353,7 +359,12 @@ function parseJson(text: string): Candidate[] {
       titleZh: str(row.title_zh),
       promptText: str(row.prompt_en) || str(row.prompt) || str(row.exact_prompt),
       desc: (str(row.why) || str(row.description)).slice(0, 240),
-      refImage: str(row.image),
+      refImage:
+        str(row.image) ||
+        str(row.image_urls?.['1024']) ||
+        str(row.image_urls?.['512']) ||
+        str(row.thumbnail),
+      videoUrl: str(row.video_url),
       ratio: str(row.aspectRatio) || str(row.aspect),
     }));
 }
@@ -382,12 +393,8 @@ export function parseFeed(text: string, src: Source) {
       )
     )
       return [];
-    const image = row.refImage || '';
-    const referenceImageUrl = /^https:\/\//i.test(image)
-      ? image
-      : /^images\/[\w./-]+\.(?:png|webp|jpe?g)$/i.test(image)
-        ? `https://raw.githubusercontent.com/${src.repo}/${src.branch}/${image}`
-        : '';
+    const referenceImageUrl = resolveMedia(row.refImage || '', src);
+    const cover = reusableCover(src.repo, referenceImageUrl, resolveMedia(row.videoUrl || '', src));
     const hash = hashPrompt(promptText);
     const a = analyzeAndBuildReport(title, promptText, row.desc, model.id, row.ratio);
     const zh = /[\u4e00-\u9fa5]/.test(title);
@@ -408,6 +415,7 @@ export function parseFeed(text: string, src: Source) {
         reportJson: a.report,
         techniquesJson: a.techniques,
         referenceImageUrl,
+        cover,
         sourceRepo: src.repo,
         sourceAuthor: (row.author || src.repo.split('/')[0]).slice(0, 60),
         sourceUrl: row.sourceUrl || `https://github.com/${src.repo}/blob/${src.branch}/${src.filePath}`,
@@ -560,9 +568,23 @@ export async function runPlaybookHarvest(params?: {
       if (playbooksAdded >= budget) break;
       if (seen.has(item.contentHash) || (perRepo.get(src.repo) || 0) >= Math.ceil(maxAdd / 6)) continue;
       seen.add(item.contentHash);
+      const { cover, ...fields } = item;
+      let previewImageUrl = '';
+      if (cover) {
+        try {
+          previewImageUrl = await persistCover(cover.url, item.contentHash, cover.kind);
+        } catch {
+          log(`Warning: cover unavailable for ${item.slug}`);
+        }
+      }
       const inserted = await db
         .insert(v3KbPlaybook)
-        .values({ ...item, id: `pb_${crypto.randomBytes(6).toString('hex')}`, status: 'published' })
+        .values({
+          ...fields,
+          previewImageUrl,
+          id: `pb_${crypto.randomBytes(6).toString('hex')}`,
+          status: 'published',
+        })
         .onConflictDoNothing()
         .returning({ id: v3KbPlaybook.id });
       if (inserted.length) {

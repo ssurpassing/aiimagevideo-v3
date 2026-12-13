@@ -56,11 +56,12 @@ type Snapshot = {
     cancellations: number;
   };
   person: Row;
+  covers: Row;
   storage: Row;
   cleanup: Row;
   history: (Row & { data: { target?: string; value?: number; stats?: Row[]; deleted?: number } })[];
 } & Record<
-  'recent' | 'tasks' | 'samples' | 'runs' | 'timeline' | 'reports' | 'services' | 'models' | 'grants' | 'logins' | 'orders' | 'ledger',
+  'recent' | 'tasks' | 'samples' | 'runs' | 'timeline' | 'reports' | 'services' | 'models' | 'grants' | 'logins' | 'orders' | 'ledger' | 'segments30d' | 'intents30d' | 'failures24h',
   Row[]
 >;
 type Translate = (key: string) => string;
@@ -279,6 +280,15 @@ function Desk({ params }: { params: string }) {
     } finally {
       setWorking(false);
     }
+  }
+  async function consult(reportType:string, question=''){
+    if(working)return;
+    setWorking(true);
+    try{
+      const res=await fetch('/api/admin/ai-analyst',{method:'POST',headers:{'Content-Type':'application/json'}, body:JSON.stringify({reportType,question,locale})});
+      if(!res.ok)throw Error();
+      reload(n=>n+1);
+    }catch{setError('failedLoad')}finally{setWorking(false)}
   }
   const button = (key: string, onClick: () => void) => (
     <button type="button" disabled={working} onClick={onClick}>
@@ -815,6 +825,25 @@ function Desk({ params }: { params: string }) {
       case 'reports':
         return (
           <>
+            <Panel title={t('opsDesk')}>
+              <form className={styles.line} onSubmit={e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('question')||'').trim();if(q)void consult('custom',q)}}>
+                <input name="question" className="flex-1" required maxLength={450} placeholder={t('opsQuestion')}/>
+                <button disabled={working}>{t('opsAsk')}</button>
+                {button('opsPortrait',()=>consult('personas'))}
+                {button('opsNeeds',()=>consult('conversations'))}
+                {button('opsReview',()=>consult('health'))}
+              </form>
+              <p>{t('opsDefinition')}</p>
+            </Panel>
+            {d.reports.slice(0,1).map(r=><Panel key={String(r.at)} title={String(r.title)+' · '+date(r.at)}><p style={{whiteSpace:'pre-wrap'}}>{r.body}</p></Panel>)}
+            <div className={styles.pair}>
+              <Panel title={t('opsSegments')}>{table(['kind','users','opsRepeat','opsBuyers','images','videos','failed'],d.segments30d.map(r=>[t(String(r.segment)),r.users,r.repeat,r.buyers,r.images,r.videos,r.failed]))}</Panel>
+              <Panel title={t('opsIntents')}>{table(['kind','users','opsParts'],d.intents30d.map(r=>[t(String(r.category)),r.users,r.parts]))}</Panel>
+            </div>
+            <Panel title={t('opsFeedback')}>
+              <Link href="/admin/kb">{t('opsMissing')} · {d.covers.missing} / {d.covers.total} ↗</Link>
+              {d.failures24h.map(r=><p key={String(r.model)}><Link href={'/admin?view=queue&status=failed&model='+encodeURIComponent(String(r.model))}>{t('opsFailed')} · {r.model} · {r.failed} / {r.attempts} ↗</Link></p>)}
+            </Panel>
             <Panel title={t('reports')} extra={button('analyze', () => act('analyze', { locale }))}>
               <p>{t('reportsHint')}</p>
               {table(
@@ -833,7 +862,7 @@ function Desk({ params }: { params: string }) {
                 }),
               )}
             </Panel>
-            {d.reports.map((r, i) => (
+            {d.reports.slice(1).map((r, i) => (
               <Panel key={i} title={String(r.title)}>
                 <p style={{ whiteSpace: 'pre-wrap' }}>{r.body}</p>
               </Panel>

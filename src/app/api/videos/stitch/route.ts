@@ -1,9 +1,6 @@
-import { videoExpiry } from '@/lib/storage/retention';
-import crypto from 'crypto';
+import {stitchAndSave} from '@/lib/media/stitch';
+import type {StitchTransition} from '@/lib/media/ffmpeg';
 import { getCurrentUser } from '@/lib/auth';
-import { getDb } from '@/lib/db';
-import { aiTask } from '@/lib/db/schema';
-import { stitchVideosToR2, type StitchTransition } from '@/lib/media/ffmpeg';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { logSystemEvent } from '@/lib/telemetry';
 
@@ -54,66 +51,7 @@ export async function POST(req: Request) {
       (body.title || '').trim() ||
       `Stitched Film (${clips.length} scenes)`;
 
-    const expiresAt = await videoExpiry(user.id);
-    const stitched = await stitchVideosToR2({
-      expiresAt,
-      clipUrls: clips.map((c) => c.url.trim()),
-      transition,
-    });
-
-    // Record stitched full commercial into ai_task (0 credits) so it immediately appears in My Assets!
-    const db = getDb();
-    const taskId = crypto.randomUUID();
-    const now = new Date();
-    const resolution =
-      stitched.height >= 1080 && stitched.width >= 1080
-        ? '1080p'
-        : stitched.height >= 1280 || stitched.width >= 1280
-          ? '720p'
-          : `${stitched.height}p`;
-
-    await db.insert(aiTask).values({
-      id: taskId,
-      userId: user.id,
-      mediaType: 'video',
-      provider: 'ffmpeg',
-      model: 'ffmpeg-stitch',
-      prompt: `Stitched ${clips.length} video clips (${transition}): ${clips
-        .map((c, idx) => `#${idx + 1} ${c.title || 'Scene'}`)
-        .join(' → ')}`,
-      options: JSON.stringify({
-        title: filmTitle,
-        aspectRatio: stitched.aspectRatio,
-        resolution,
-        durationSec: Math.round(stitched.totalDurationSec),
-        sessionId: body.sessionId || undefined,
-        transition,
-        clipCount: clips.length,
-        sourceUrls: clips.map((c) => c.url.trim()),
-      }),
-      status: 'completed',
-      createdAt: now,
-      updatedAt: now,
-      completedAt: now,
-      taskResult: JSON.stringify({
-        expiresAt,
-        mediaUrls: [stitched.videoUrl],
-        imageUrls: [stitched.videoUrl],
-      }),
-      costCredits: 0,
-      scene: 'v3-stitch',
-    });
-
-    return Response.json({
-      taskId,
-      videoUrl: stitched.videoUrl,
-      expiresAt,
-      totalDurationSec: stitched.totalDurationSec,
-      aspectRatio: stitched.aspectRatio,
-      resolution,
-      title: filmTitle,
-      clipCount: clips.length,
-    });
+    return Response.json(await stitchAndSave(user.id,clips,transition,filmTitle,body.sessionId));
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to stitch videos';
     await logSystemEvent({

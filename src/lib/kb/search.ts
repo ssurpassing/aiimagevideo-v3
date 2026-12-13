@@ -69,7 +69,9 @@ export async function listPublishedPlaybooks(params?: {
       .from(v3KbPlaybook)
       .where(and(...conditions))
       .orderBy(
+        sql`(${v3KbPlaybook.previewImageUrl} <> '' or ${v3KbPlaybook.referenceImageUrl} <> '') desc`,
         sql`row_number() over (partition by ${v3KbPlaybook.sourceRepo} order by
+          (${v3KbPlaybook.previewImageUrl} <> '' or ${v3KbPlaybook.referenceImageUrl} <> '') desc,
           ${v3KbPlaybook.publishedAt} desc, ${v3KbPlaybook.qualityScore} desc, ${v3KbPlaybook.id})`,
         sql`CASE WHEN ${v3KbPlaybook.previewImageUrl} <> '' THEN 1 ELSE 0 END DESC`,
         desc(v3KbPlaybook.qualityScore),

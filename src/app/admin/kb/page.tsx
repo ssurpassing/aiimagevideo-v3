@@ -51,6 +51,7 @@ export default function KbAdminPage() {
   const [harvesting, setHarvesting] = useState(false);
   const [mediaType,setMediaType]=useState('image');
   const [newRepo, setNewRepo] = useState('');
+  const [coverUsage,setCoverUsage]=useState<{used:number;limit:number}>();
   const [newFile, setNewFile] = useState('README.md');
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [llmForm, setLlmForm] = useState({
@@ -72,6 +73,7 @@ export default function KbAdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Unauthorized');
       setSources(data.sources || []);
+      setCoverUsage(data.coverUsage);
       setRuns(data.runs || []);
       setTotalPlaybooks(data.totalPlaybooks || 0);
       if (llmRes.ok) {
@@ -328,6 +330,7 @@ export default function KbAdminPage() {
             {opsText(locale,'kbSources')} · {sources.filter(s=>s.enabled).length} / {sources.length}
           </h2>
 
+          {coverUsage && <p className="mb-3 text-xs text-stone-600">{opsText(locale,'coverLimit')} · {coverUsage.used} / {coverUsage.limit}</p>}
           {loading ? (
             <p className="py-8 text-center text-xs text-[#666259]">Loading...</p>
           ) : (

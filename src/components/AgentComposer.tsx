@@ -1,5 +1,6 @@
 'use client';
 
+import { conversationOnly } from '@/lib/ai/conversation';
 import { studioText } from '@/lib/i18n/ui-extra';
 
 import { useModelPolicy } from '@/lib/studio/use-model-policy';
@@ -137,6 +138,7 @@ export function AgentComposer({
     usesFrames: attachedRefs.some(r => r.role === 'first_frame' || r.role === 'last_frame'),
   };
   const directCredits = normalizeMediaParams(activeModel.id, quoteOptions).credits;
+  const chatTurn=!!value.trim() && conversationOnly(value);
   const requiresRefPhoto =
     !activeModel.supportsTextToMedia && attachedRefs.length === 0;
   const canSubmitUtilityNoPrompt =
@@ -542,7 +544,7 @@ export function AgentComposer({
                 e.preventDefault();
                 if (
                   !isRunning &&
-                  !(workflowMode === 'direct' && requiresRefPhoto) &&
+                  (!requiresRefPhoto || !!value.trim()) &&
                   (value.trim() || canSubmitUtilityNoPrompt)
                 ) {
                   onSubmit(
@@ -946,7 +948,7 @@ export function AgentComposer({
                 <Square className="h-3 w-3 fill-current" />
                 <span>{ui.stopBtn}</span>
               </button>
-            ) : workflowMode === 'direct' && requiresRefPhoto ? (
+            ) : workflowMode === 'direct' && requiresRefPhoto && !value.trim() ? (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -974,15 +976,15 @@ export function AgentComposer({
                   isSidebar ? 'px-3' : 'px-4'
                 }`}
               >
-                {workflowMode === 'direct' ? (
+                {workflowMode === 'direct' && !chatTurn && !requiresRefPhoto ? (
                   <Zap className="h-3.5 w-3.5 text-[#FACC15]" />
                 ) : (
                   <ArrowUp className="h-3.5 w-3.5 text-[#FACC15]" />
                 )}
                 <span>
-                  {workflowMode === 'direct'
+                  {workflowMode === 'direct' && !chatTurn && !requiresRefPhoto
                     ? `${activeModel.mediaType === 'video' ? s2.directSubmitVideo : s2.directSubmitImage} · ${directCredits} ${ui.crUnit}`
-                    : isSidebar
+                    : isSidebar || chatTurn || requiresRefPhoto
                       ? ui.sendBtn
                       : variant === 'dock'
                         ? t.studio.runBtn

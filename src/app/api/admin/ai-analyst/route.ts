@@ -1,5 +1,6 @@
-import {adminLocale} from '@/lib/i18n/locale';
-import {record} from '@/lib/ops/events';
+import { insights, analystRules } from '@/lib/ops/insights';
+import { adminLocale } from '@/lib/i18n/locale';
+import { ensureOps, record } from '@/lib/ops/events';
 import crypto from 'crypto';
 import { generateText } from 'ai';
 import { desc, sql } from 'drizzle-orm';
@@ -7,12 +8,7 @@ import { getAdvisorLanguageModel } from '@/lib/ai/provider';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { invalidateSwrPrefix } from '@/lib/cache/server-cache';
 import { getDb } from '@/lib/db';
-import {
-  subscription,
-  v3AiOpsReport,
-  v3CreativeSession,
-  v3SystemEvent,
-} from '@/lib/db/schema';
+import { subscription, v3AiOpsReport, v3SystemEvent } from '@/lib/db/schema';
 import { logLlmUsage } from '@/lib/telemetry';
 
 export const maxDuration = 60;
@@ -31,12 +27,12 @@ export async function POST(req: Request) {
 
   const reportType = body.reportType || 'growth';
   const locale = adminLocale(body.locale);
-  await record('audit','analysis',access.user?.id);
+  await ensureOps();
+  await record('audit', 'analysis', access.user?.id);
   const startedAt = Date.now();
   const db = getDb();
 
-  // Lightweight 4-query telemetry snapshot (extracts only short text previews inside Postgres!)
-  const [kpiRes, recentEvents, recentSubs, recentSessions] = await Promise.all([
+  const [kpiRes, recentEvents, recentSubs, behavior] = await Promise.all([
     db.execute(sql`
       SELECT
         (SELECT count(*)::int FROM "user") AS total_users,
@@ -52,15 +48,19 @@ export async function POST(req: Request) {
         (SELECT coalesce(round(avg(latency_ms)), 0)::int FROM v3_llm_usage) AS avg_latency_ms
     `),
     db.select().from(v3SystemEvent).orderBy(desc(v3SystemEvent.createdAt)).limit(10),
-    db.select().from(subscription).orderBy(desc(subscription.createdAt)).limit(8),
-    db.execute(sql`
-      SELECT
-        s.vertical, s.playbook_slug,
-        (SELECT count(*) FROM v3_creative_message m WHERE m.session_id=s.id) message_count
-      FROM v3_creative_session s
-      ORDER BY s.updated_at DESC
-      LIMIT 12
-    `),
+    db
+      .select({
+        planName: subscription.planName,
+        amount: subscription.amount,
+        interval: subscription.interval,
+        status: subscription.status,
+        creditsAmount: subscription.creditsAmount,
+      })
+      .from(subscription)
+      .where(sql`status='active'`)
+      .orderBy(desc(subscription.createdAt))
+      .limit(8),
+    insights(),
   ]);
 
   const kpi = (Array.from(kpiRes)[0] || {}) as Record<string, unknown>;
@@ -77,9 +77,8 @@ export async function POST(req: Request) {
       level: e.level,
       source: e.source,
       latencyMs: e.latencyMs,
-
     })),
-    recentSessions: Array.from(recentSessions),
+    ...behavior,
   };
 
   const focusPrompts: Record<string, string> = {
@@ -88,7 +87,7 @@ export async function POST(req: Request) {
     tokens:
       'Analyze LLM token consumption, reasoning overhead, cost efficiency, and latency. Recommend concrete prompt/caching/model-routing optimizations.',
     personas:
-      'Synthesize user personas from active subscribers, verticals, and recent user intents. Identify highest-LTV customer profiles and unmet product needs.',
+      'Synthesize user personas from active subscribers, verticals, and recent user intents. Compare observed repeat creation, payments and workflow friction for each group.',
     growth:
       'Produce a concise Growth & Multi-Modal pSEO Executive Brief analyzing our Image + Video playbook mix, subscriber MRR, and top 5 highest-ROI actions for the next 14 days.',
     conversations:
@@ -106,7 +105,7 @@ export async function POST(req: Request) {
     const { model, modelId, providerType } = await getAdvisorLanguageModel();
     const res = await generateText({
       model,
-      system: `You are the Chief Operating & Growth Intelligence Analyst for AIImageVideo V3 (AI Visual & Video Creative Director SaaS). Ground every insight strictly in the live JSON telemetry snapshot. Never invent metrics. ${langInstruction}`,
+      system: `You are the Chief Operating & Growth Intelligence Analyst for AIImageVideo V3 (AI Visual & Video Creative Director SaaS). Ground every insight strictly in the live JSON telemetry snapshot. Never invent metrics. ${analystRules} ${langInstruction}`,
       prompt: `## Objective\n${directive}\n\n## Live Telemetry Snapshot\n\`\`\`json\n${JSON.stringify(snapshot)}\n\`\`\``,
       maxOutputTokens: 1200,
       abortSignal: AbortSignal.timeout(45_000),
@@ -130,8 +129,10 @@ export async function POST(req: Request) {
       health: locale === 'zh' ? '系统健康与异常根因诊断报告' : 'System Health & Anomaly Audit',
       tokens: locale === 'zh' ? 'LLM Token 消耗与成本优化报告' : 'LLM Token & Cost Optimization Audit',
       personas: locale === 'zh' ? '用户画像与高价值分层分析' : 'User Persona & LTV Segmentation Report',
-      growth: locale === 'zh' ? '增长漏斗与多模态 pSEO 机会简报' : 'Growth Funnel & Multi-Modal SEO Brief',
-      conversations: locale === 'zh' ? '用户会话意图与需求洞察报告' : 'User Conversation & Intent Analysis',
+      growth:
+        locale === 'zh' ? '增长漏斗与多模态 pSEO 机会简报' : 'Growth Funnel & Multi-Modal SEO Brief',
+      conversations:
+        locale === 'zh' ? '用户会话意图与需求洞察报告' : 'User Conversation & Intent Analysis',
       custom:
         body.question?.trim().slice(0, 60) ||
         (locale === 'zh' ? '自定义 AI 运营洞察' : 'Custom AI Operations Insight'),
@@ -144,7 +145,7 @@ export async function POST(req: Request) {
       title: titleMap[reportType] || 'Executive AI Audit',
       question: body.question?.trim() || directive,
       summaryMd: res.text.trim(),
-      metricsJson: kpi,
+      metricsJson: { ...kpi, ...behavior },
       model: modelId,
       totalTokens,
     };
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : 'AI Analyst failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

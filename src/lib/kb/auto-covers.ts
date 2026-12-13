@@ -1,0 +1,124 @@
+import { sql } from 'drizzle-orm';
+import { getDb, getRuntimeConfigs } from '@/lib/db';
+import { ensureOps } from '@/lib/ops/events';
+import { getModelDefinition } from '@/lib/ai/model-catalog';
+import { buildKiePayload, extractResultUrlsFromRecord } from '@/lib/ai/media-engine';
+import { invalidateSwrPrefix } from '@/lib/cache/server-cache';
+import { persistCover } from './covers';
+
+export const dailyCoverLimit = 100;
+const model = getModelDefinition('flux-3/klein');
+const resolution = '1K';
+type Job = { id: string; hash: string; title: string; brief: string; task: string | null };
+export function coverPrompt(brief: string) {
+  return (
+    'Create one polished editorial cover illustration, an immersive full bleed image with a single clear focal point. No text, lettering, logos, watermarks or UI. ' +
+    brief.slice(0, 850)
+  );
+}
+
+// Reserve before the external request. A timeout may still represent a billed job.
+export const coverQuotaSQL = sql`select count(*)::int as used from v3_ops_event where kind='kb_cover'
+ and at >= date_trunc('day', now() at time zone 'Asia/Shanghai') at time zone 'Asia/Shanghai'`;
+async function reserve(limit: number) {
+  const db = getDb();
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(310059)`);
+    const [usage] = await tx.execute(coverQuotaSQL);
+    const available = Math.min(limit, dailyCoverLimit - Number(usage.used));
+    if (available <= 0) return [];
+    const rows =
+      await tx.execute(sql`select id,content_hash as hash,title,left(prompt_template,850) as brief
+    from v3_kb_playbook p where status='published' and preview_image_url='' and reference_image_url=''
+    and not exists(select 1 from v3_ops_event e where e.kind='kb_cover' and e.subject=p.id)
+    order by published_at desc,id limit ${available}`);
+    for (const r of rows)
+      await tx.execute(sql`insert into v3_ops_event(kind,subject,data)
+    values('kb_cover',${r.id},'{"state":"reserved"}'::jsonb)`);
+    return rows as unknown as Job[];
+  });
+}
+async function mark(id: string, state: string, task?: string) {
+  await getDb().execute(sql`update v3_ops_event set data=${JSON.stringify({ state, task })}::jsonb
+  where kind='kb_cover' and subject=${id}`);
+}
+
+export async function runAutoCovers(limit = dailyCoverLimit, briefs: Record<string, string> = {}) {
+  await ensureOps();
+  const db = getDb();
+  const config = await getRuntimeConfigs();
+  const key = config.kie_api_key || process.env.KIE_API_KEY;
+  if (!key || !config.r2_domain || model.id !== 'flux-3/klein' || model.kieRates?.[resolution] !== 1.6)
+    throw new Error('Cover settings unavailable');
+  const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  const pending =
+    await db.execute(sql`select p.id,p.content_hash as hash,e.data->>'task' as task from v3_ops_event e
+ join v3_kb_playbook p on p.id=e.subject where e.kind='kb_cover' and e.data->>'state'='processing'
+ and p.preview_image_url='' and p.reference_image_url='' and p.status='published' and e.at<now()-interval '5 minutes'`);
+  const stats = { submitted: 0, completed: 0, failed: 0, pending: 0 };
+  async function processOne(job: Job) {
+    let task = job.task;
+    try {
+      if (!task) {
+        const prompt = coverPrompt(briefs[job.id] || job.title + '\n' + job.brief);
+        const { endpoint, body } = buildKiePayload(
+          model,
+          { userId: 'kb', model: model.id, prompt, aspectRatio: '4:3', resolution },
+          [],
+        );
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25000),
+        });
+        const json = await res.json();
+        task = json.data?.taskId || json.data?.task_id;
+        if (!res.ok || !task) throw Error('No task');
+        await mark(job.id, 'processing', task);
+      }
+      for (let i = 0; i < 28; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const res = await fetch(
+          'https://api.kie.ai/api/v1/jobs/recordInfo?taskId=' + encodeURIComponent(task),
+          { headers, cache: 'no-store', signal: AbortSignal.timeout(12000) },
+        );
+        if (!res.ok) continue;
+        const { data } = await res.json();
+        if (!data) continue;
+        if (['fail', 'failed'].includes(data.state)) {
+          await mark(job.id, 'failed', task);
+          stats.failed++;
+          return;
+        }
+        const [url] = extractResultUrlsFromRecord(data);
+        if (!url) continue;
+        const cover = await persistCover(url, job.hash, 'ai');
+        await db.execute(sql`update v3_kb_playbook set preview_image_url=${cover},updated_at=now()
+        where id=${job.id} and preview_image_url='' and reference_image_url='' and status='published'`);
+        await mark(job.id, 'completed', task);
+        stats.completed++;
+        return;
+      }
+      stats.pending++;
+    } catch {
+      if (task) {
+        stats.pending++;
+        return;
+      }
+      await mark(job.id, 'failed');
+      stats.failed++;
+    }
+  }
+  // Reserve each small batch immediately before submission, so a restart cannot strand the whole queue.
+  const deadline = Date.now() + 460000;
+  const jobs = pending as unknown as Job[];
+  while (Date.now() < deadline) {
+    const batch = jobs.length ? jobs.splice(0, 4) : await reserve(Math.min(4, limit - stats.submitted));
+    if (!batch.length) break;
+    stats.submitted += batch.filter((job) => !job.task).length;
+    await Promise.all(batch.map(processOne));
+  }
+  if (stats.completed) invalidateSwrPrefix('kb:');
+  return stats;
+}

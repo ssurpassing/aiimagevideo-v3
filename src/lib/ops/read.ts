@@ -1,3 +1,4 @@
+import { insights } from './insights';
 import { loginHistory, receipts } from './directory';
 import { sql } from 'drizzle-orm';
 import { getDb, getRuntimeConfigs } from '@/lib/db';
@@ -101,9 +102,9 @@ export async function readOps(p: URLSearchParams) {
      )}) and at>=${begin}::timestamptz and at<${end}::timestamptz order by at desc limit 120`);
     if (mode === 'reports') {
       const reports = await db.execute(
-        sql`select title,summary_md body,created_at at from v3_ai_ops_report where report_type='daily' order by created_at desc limit 14`,
+        sql`select title,summary_md body,created_at at from v3_ai_ops_report order by created_at desc limit 14`,
       );
-      return { ...common, history, reports };
+      return { ...common, history, reports, ...await insights() };
     }
     if (mode === 'audit') return { ...common, history };
     if (mode === 'storage') {

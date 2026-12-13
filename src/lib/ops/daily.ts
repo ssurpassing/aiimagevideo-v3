@@ -1,3 +1,4 @@
+import { insights, analystRules } from './insights';
 import { generateText } from 'ai';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
@@ -17,12 +18,14 @@ export async function dailyAnalysis(locale: string, actor?: string) {
   const { model, modelId, providerType } = await getAdvisorLanguageModel();
   const result = await generateText({
     model,
-    maxOutputTokens: 800,
+    maxOutputTokens: 1300,
+    abortSignal: AbortSignal.timeout(45000),
     system:
-      'Write an operations brief in ' +
+      analystRules +
+      ' Write an operations brief in ' +
       locale +
       '. Use only the provided aggregates. Revenue includes estimated renewals. Period current is yesterday, previous is the prior day. Media costs are estimates at USD 0.005/1.1 per completed credit. State missing data. Mention active alerts and suggest up to three actions. No personal data. Plain text, concise.',
-    prompt: JSON.stringify(day),
+    prompt: JSON.stringify({ day, ...(await insights()) }),
   });
   await logLlmUsage({
     route: '/admin/reports',

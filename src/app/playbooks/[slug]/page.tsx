@@ -1,3 +1,4 @@
+import { opsText } from '@/lib/i18n/ui-extra';
 import { feeds } from '@/lib/kb/sources';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -83,6 +84,7 @@ export default async function PlaybookDetailPage({
 
   const report = pb.reportJson;
   const heroImage = pb.previewImageUrl || pb.referenceImageUrl;
+  const label = heroImage.includes('/v3/playbooks/ai/')?'kbAiCover':heroImage.includes('/v3/playbooks/frame/')?'kbFrame':heroImage.includes('/v3/playbooks/image/')?'kbThumb':'';
   const base = getAppBaseUrl();
   const jsonLd = [
     {
@@ -270,9 +272,10 @@ export default async function PlaybookDetailPage({
               </ul>
             </div>
 
+            {label && <p className="text-xs text-stone-600">{opsText(locale,label)}{label==='kbAiCover'?' · Flux 3 Klein':label==='kbFrame'?' · YouMind-OpenLab':''}</p>}
             {pb.sourceUrl && (
               <div className="flex items-center justify-between rounded-xl border border-[#E7E4DC] bg-white px-4 py-3 text-xs text-[#666259]">
-                <span>{pbExtra.sourceLabel} <a href={feed ? 'https://github.com/'+feed.repo : pb.sourceUrl} target="_blank" rel="noreferrer" className="underline">{pb.sourceRepo || pb.sourceAuthor}</a>
+                <span>{pbExtra.sourceLabel} <a href={feed ? 'https://github.com/'+feed.repo : pb.sourceUrl} target="_blank" rel="noreferrer" className="underline">{pb.sourceRepo.startsWith('pixexid/')?'Image prompt patterns, by pixexid':pb.sourceRepo || pb.sourceAuthor}</a>
                   {feed && <> · {pb.sourceRepo.startsWith('uniqaiapp/') ? 'UniqAI' : pb.sourceAuthor} · <a className="underline" href={feed.license==='CC0 1.0'?'https://creativecommons.org/publicdomain/zero/1.0/':'https://creativecommons.org/licenses/by/4.0/'}>{feed.license}</a></>}</span>
                 <a
                   href={pb.sourceUrl}

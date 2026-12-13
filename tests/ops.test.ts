@@ -1,3 +1,5 @@
+import {personaSQL,intentSQL} from '../src/lib/ops/insights';
+import {coverQuotaSQL} from '../src/lib/kb/auto-covers';
 import { directoryQuery, directoryCsv } from '../src/lib/ops/directory';
 import { creationDetail, creationList, filters, presentCreation } from '../src/lib/ops/creations';
 import { adminLocale, SUPPORTED_LOCALES } from '../src/lib/i18n/locale';
@@ -78,6 +80,17 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
  ('b','direct','','{"visitor":"v"}',now()-interval '6 minutes'), ('b','view','/pricing','{"visitor":"v"}',now()-interval '3 minutes');
  `);
   const db = drizzle(pg);
+  await pg.exec(`insert into v3_creative_message(user_id,role,created_at,parts_json) values
+   ('a','user',now(),'[{"type":"text","text":"private video"}]'),
+   ('b','user',now(),'[{"type":"text","text":"product private"}]');
+   insert into v3_ops_event(kind,at) values ('kb_cover',now()),('kb_cover',now()-interval '2 days')`);
+  assert.equal((await db.execute(coverQuotaSQL)).rows[0].used,1);
+  assert.deepEqual((await db.execute(intentSQL)).rows,[{category:'intentProduct',users:1,parts:1}]);
+  const segment=(await db.execute(personaSQL)).rows[0];
+  assert.equal(segment.segment,'segImage');
+  assert.equal(segment.buyers,1);
+  await pg.exec("delete from v3_creative_message; delete from v3_ops_event where kind='kb_cover'");
+
   await pg.exec(`
     insert into account(user_id,provider_id) values ('a','google'),('a','credential');
     insert into "session"(id,user_id,created_at,expires_at,token) values

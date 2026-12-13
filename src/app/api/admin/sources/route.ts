@@ -1,3 +1,5 @@
+import {coverQuotaSQL,dailyCoverLimit} from '@/lib/kb/auto-covers';
+import {ensureOps} from '@/lib/ops/events';
 import { record } from '@/lib/ops/events';
 import crypto from 'crypto';
 import { desc, eq } from 'drizzle-orm';
@@ -11,12 +13,14 @@ export async function GET(req: Request) {
     return Response.json({ error: 'Admin access required' }, { status: 401 });
   }
   const db = getDb();
+  await ensureOps();
+  const [usage]=await db.execute(coverQuotaSQL);
   const [sources, runs, playbooks] = await Promise.all([
     db.select().from(v3KbSource).orderBy(desc(v3KbSource.stars)),
     db.select().from(v3KbHarvestRun).orderBy(desc(v3KbHarvestRun.startedAt)).limit(12),
     db.select({ id: v3KbPlaybook.id }).from(v3KbPlaybook),
   ]);
-  return Response.json({ sources, runs, totalPlaybooks: playbooks.length });
+  return Response.json({ sources, runs, coverUsage:{used:usage.used,limit:dailyCoverLimit},totalPlaybooks: playbooks.length });
 }
 
 export async function POST(req: Request) {

@@ -134,7 +134,7 @@ const EN: Sprint2Dictionary = {
   workflowPlan: 'AI Creative Plan',
   workflowDirect: 'Direct Generate',
   workflowPlanHint: 'Research + strategy + 3 art directions',
-  workflowDirectHint: 'Skip planning and render in 1 click',
+  workflowDirectHint: 'Ask a question or describe what to render. Clear prompts generate immediately.',
   directSubmitImage: 'Generate',
   directSubmitVideo: 'Generate Video',
   directPlaceholderImage:
@@ -235,7 +235,7 @@ const ZH: Sprint2Dictionary = {
   workflowPlan: 'AI 创意方案',
   workflowDirect: '直接生成',
   workflowPlanHint: '调研趋势 + 策略简报 + 3 套差异化方案',
-  workflowDirectHint: '跳过策划，一键直接出图 / 出视频',
+  workflowDirectHint: '可以直接提问、讨论想法，明确的创作指令会直接生成。',
   directSubmitImage: '生成',
   directSubmitVideo: '生成视频',
   directPlaceholderImage:
@@ -336,7 +336,7 @@ const KO: Sprint2Dictionary = {
   workflowPlan: 'AI 크리에이티브 기획',
   workflowDirect: '바로 생성',
   workflowPlanHint: '트렌드 조사 + 전략 브리프 + 3가지 시안',
-  workflowDirectHint: '기획 단계 없이 원클릭 즉시 생성',
+  workflowDirectHint: '질문하거나 아이디어를 나누세요. 명확한 요청은 바로 생성됩니다.',
   directSubmitImage: '생성',
   directSubmitVideo: '영상 생성',
   directPlaceholderImage:
@@ -437,7 +437,7 @@ const JA: Sprint2Dictionary = {
   workflowPlan: 'AI 企画プラン',
   workflowDirect: 'ダイレクト生成',
   workflowPlanHint: '市場調査 + 戦略ブリーフ + 3案提案',
-  workflowDirectHint: '企画をスキップしてワンクリック即生成',
+  workflowDirectHint: '相談もできます。明確な制作指示ならすぐ生成します。',
   directSubmitImage: '生成',
   directSubmitVideo: '動画生成',
   directPlaceholderImage:
@@ -538,7 +538,7 @@ const ES: Sprint2Dictionary = {
   workflowPlan: 'Plan Creativo IA',
   workflowDirect: 'Generar Directo',
   workflowPlanHint: 'Investigación + estrategia + 3 direcciones',
-  workflowDirectHint: 'Omitir planificación y renderizar en 1 clic',
+  workflowDirectHint: 'Pregunta o describe tu idea. Las instrucciones claras generan al instante.',
   directSubmitImage: 'Generar',
   directSubmitVideo: 'Generar Video',
   directPlaceholderImage:
@@ -639,7 +639,7 @@ const FR: Sprint2Dictionary = {
   workflowPlan: 'Plan Créatif IA',
   workflowDirect: 'Génération Directe',
   workflowPlanHint: 'Recherche + stratégie + 3 pistes créatives',
-  workflowDirectHint: 'Passer la stratégie et générer en 1 clic',
+  workflowDirectHint: 'Posez une question ou décrivez votre idée. Une consigne claire lance la création.',
   directSubmitImage: 'Générer',
   directSubmitVideo: 'Générer Vidéo',
   directPlaceholderImage:

@@ -1,5 +1,7 @@
 'use client';
 
+import { conversationOnly } from '@/lib/ai/conversation';
+import { opsText } from '@/lib/i18n/ui-extra';
 import { track } from './UsageEvents';
 import { studioText } from '@/lib/i18n/ui-extra';
 
@@ -700,6 +702,7 @@ export function VisualAgentBoard({
     const webImgMap = new Map<string, WebInspirationImage>();
     const webCiteMap = new Map<string, WebCitation>();
     const toolRenderUpdates: Record<string, CardRenderState> = {};
+    const generated = new Map<string, BoardConceptCard>();
 
     for (const msg of messages) {
       for (const part of msg.parts || []) {
@@ -731,12 +734,19 @@ export function VisualAgentBoard({
             cardId?: string;
             mediaType?: 'image' | 'video';
             internalTaskId?: string;
+            prompt?:string;aspectRatio?:string;resolution?:string;durationSec?:number;
             model?: string;
             costCredits?: number;
             message?: string;
           };
           const cid = out.cardId || 'dir-a';
           if (out.status === 'pending' && out.internalTaskId) {
+            if(cid.startsWith('direct-') && out.prompt && out.model && out.mediaType){
+              const def=getModelDefinition(out.model);
+              generated.set(cid,{cardId:cid,tag:studioText(locale,out.mediaType),title:out.prompt.slice(0,55),rationale:def.name,
+               mediaType:out.mediaType,model:out.model,prompt:out.prompt,aspectRatio:out.aspectRatio||def.defaultAspectRatio,
+               resolution:out.resolution||def.defaultResolution,durationSec:out.durationSec});
+            }
             toolRenderUpdates[cid] = {
               taskId: out.internalTaskId,
               status: 'processing',
@@ -756,21 +766,25 @@ export function VisualAgentBoard({
     }
 
     return {
-      liveBoard: latestBoardObj,
+      liveBoard: latestBoardObj, generated,
       kbInspirations: Array.from(kbMap.values()),
       webInspirations: Array.from(webImgMap.values()).slice(0, 6),
       webCitations: Array.from(webCiteMap.values()).slice(0, 6),
       toolRenderUpdates,
     };
-  }, [messages, pinnedPlaybook]);
+  }, [messages, pinnedPlaybook, locale]);
 
-  // AI messages only contain planned cards. Keep direct renders alongside the latest plan.
   const board = useMemo(() => {
-    const live = derivedBoardData.liveBoard;
-    if (!live) return loadedBoard;
-    const direct = loadedBoard?.conceptCards.filter(c => c.cardId.startsWith('direct-')) || [];
-    return direct.length ? { ...live, conceptCards: [...direct, ...live.conceptCards] } : live;
-  }, [derivedBoardData.liveBoard, loadedBoard]);
+    const live=derivedBoardData.liveBoard;
+    let current=live||loadedBoard;
+    if(live && loadedBoard){
+      for(const c of [...loadedBoard.conceptCards].reverse())if(c.cardId.startsWith('direct-'))current=withDirectCard(current,c);
+    }
+    for(const c of derivedBoardData.generated.values()){
+      if(!current?.conceptCards.some(item=>item.cardId===c.cardId))current=withDirectCard(current,c);
+    }
+    return current;
+  }, [derivedBoardData, loadedBoard]);
 
   function withDirectCard(existing: VisualBoardPayload | null, directCard: BoardConceptCard): VisualBoardPayload {
     if (existing) return {
@@ -923,60 +937,10 @@ export function VisualAgentBoard({
     setCommandInput('');
     writeEmptyDraft(null);
     setGlobalNotice('');
-    setCanvasTab('concepts');
+    if (!conversationOnly(text)) setCanvasTab('concepts');
 
     track(effectiveMode === 'direct' ? 'direct' : 'plan');
-    // Direct Generate Mode: skip multi-card planning & immediately dispatch real render!
-    if (effectiveMode === 'direct') {
-      const activeDef = getModelDefinition(preferredModel);
-      const isVid = activeDef.mediaType === 'video';
-      const cardId = `direct-${Date.now().toString(36)}`;
-      const { aspectRatio, resolution, durationSec } = normalizeMediaParams(activeDef.id, {
-        aspectRatio: preferredRatio, referenceCount: attachedUrls.length, usesFrames,
-      });
-      const directCard: BoardConceptCard = {
-        cardId,
-        tag: studioText(locale, isVid ? 'video' : 'image'),
-        title: text.length > 36 ? `${text.slice(0, 36)}…` : text,
-        rationale: `${studioText(locale, 'direct')} · ${activeDef.name} (${aspectRatio} · ${resolution}${durationSec ? ' · ' + durationSec + 's' : ''})`,
-        mediaType: activeDef.mediaType,
-        model: activeDef.id,
-        aspectRatio,
-        resolution,
-        durationSec,
-        prompt: text,
-      };
-
-      setLoadedBoard(withDirectCard(board, directCard));
-      setCardModels((prev) => ({ ...prev, [cardId]: activeDef.id }));
-      setCardPrompts((prev) => ({ ...prev, [cardId]: text }));
-      setCardResolutions((prev) => ({ ...prev, [cardId]: resolution }));
-      if (durationSec) {
-        setCardDurations((prev) => ({ ...prev, [cardId]: durationSec }));
-      }
-
-      const nowId = Date.now().toString(36);
-      const userMsg: UIMessage = {
-        id: `u-direct-${nowId}`,
-        role: 'user',
-        parts: [{ type: 'text', text }],
-      };
-      const assistantMsg: UIMessage = {
-        id: `a-direct-${nowId}`,
-        role: 'assistant',
-        parts: [
-          {
-            type: 'text',
-            text: '⚡ ' + directCard.rationale,
-          },
-        ],
-      };
-      setMessages((prev) => [...prev, userMsg, assistantMsg]);
-      void handleRenderCard(directCard).then(fetchSessions);
-      return;
-    }
-
-    await sendMessage({ text });
+    await sendMessage({ text }, { body: { workflowMode: effectiveMode } });
     setTimeout(fetchSessions, 1500);
   };
 
@@ -1468,7 +1432,10 @@ export function VisualAgentBoard({
     for (const part of msg.parts || []) {
       const p = part as Record<string, unknown>;
       const done = p.state === 'output-available';
-      if (p.type === 'tool-search_playbooks') {
+      const name=String(p.type).replace(/^tool-/,'');
+      if(['creative_brief','find_assets','quote_generation','extract_frame','stitch_clips'].includes(name)){
+        items.push({label:opsText(locale,name),running:!done && p.state!=='output-error'});
+      } else if (p.type === 'tool-search_playbooks') {
         const out = p.output as { count?: number } | undefined;
         items.push({
           label: done
@@ -2084,6 +2051,14 @@ export function VisualAgentBoard({
                         </div>
                       )}
 
+                      {m.parts.map((part,i)=>{
+                        const p=part as Record<string,unknown>;
+                        if(p.state!=='output-available'|| !['tool-extract_frame','tool-stitch_clips'].includes(String(p.type)))return null;
+                        const data=p.output as {frameUrl?:string;videoUrl?:string;expiresAt?:string};
+                        const url=data?.frameUrl||data?.videoUrl;
+                        if(!url?.startsWith('https://')||(data.expiresAt&&Date.parse(data.expiresAt)<=Date.now()))return null;
+                        return <a className="block text-xs underline" key={i} href={url} target="_blank" rel="noreferrer">{opsText(locale,data.frameUrl?'extract_frame':'stitch_clips')} ↗</a>
+                      })}
                       {/* Live reasoning preview while streaming before text arrives */}
                       {isLastMsg && isRunning && !text && reasoning && (
                         <div className="rounded-xl border border-[#F3E1A0] bg-[#FEFCE8]/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-[#7A5908]">
@@ -2224,7 +2199,7 @@ export function VisualAgentBoard({
                 variant="sidebar"
                 value={commandInput}
                 onChange={setCommandInput}
-                onSubmit={(text) => dispatchMission(text, workflowMode)}
+                  onSubmit={(text) => dispatchMission(text, workflowMode)}
                 onStop={stop}
                 isRunning={isRunning}
                 workflowMode={workflowMode}

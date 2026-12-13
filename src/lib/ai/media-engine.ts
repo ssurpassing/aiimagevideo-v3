@@ -411,7 +411,7 @@ export async function submitMediaTask(params: SubmitMediaParams) {
   }
 }
 
-function extractResultUrlsFromRecord(data: Record<string, unknown>): string[] {
+export function extractResultUrlsFromRecord(data: Record<string, unknown>): string[] {
   const candidates: unknown[] = [
     data.resultJson,
     data.result_json,

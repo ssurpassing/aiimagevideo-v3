@@ -1,7 +1,28 @@
+import { after } from 'next/server';
+import { runAutoCovers } from '@/lib/kb/auto-covers';
+import { getDb } from '@/lib/db';
+import { v3KbHarvestRun } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
+import { record } from '@/lib/ops/events';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { runPlaybookHarvest } from '@/lib/kb/harvester';
 
-export const maxDuration = 60;
+export const maxDuration = 600;
+
+function queueCovers(runId: string) {
+  after(async () => {
+    try {
+      const stats = await runAutoCovers();
+      await getDb()
+        .update(v3KbHarvestRun)
+        .set({ imagesGenerated: stats.completed })
+        .where(eq(v3KbHarvestRun.id, runId));
+      await record('kb_batch', runId, null, stats);
+    } catch {
+      await record('kb_batch', runId, null, { error: true });
+    }
+  });
+}
 
 function isAuthorizedCron(req: Request): boolean {
   const cronSecret = process.env.CRON_SECRET;
@@ -18,6 +39,7 @@ export async function GET(req: Request) {
     }
   }
   const result = await runPlaybookHarvest({ triggerType: 'vercel_cron', maxAdd: 24 });
+  queueCovers(result.runId);
   return Response.json(result);
 }
 
@@ -33,5 +55,6 @@ export async function POST(req: Request) {
     triggerType: 'manual_admin',
     maxAdd: Math.min(50, Math.max(1, Number(body.maxAdd) || 24)),
   });
+  queueCovers(result.runId);
   return Response.json(result);
 }
