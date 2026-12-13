@@ -73,6 +73,25 @@ export async function persistCover(url: string, hash: string, kind: 'image' | 'f
     timeoutMs: 18000,
   });
   const body = await encodeCover(buffer, video);
+  if (kind === 'image') {
+    const format =
+      buffer.toString('ascii', 8, 12) === 'WEBP'
+        ? 'webp'
+        : buffer[0] === 0x89
+          ? 'png'
+          : buffer[0] === 0xff
+            ? 'jpeg'
+            : buffer.toString('ascii', 0, 3) === 'GIF'
+              ? 'gif'
+              : null;
+    if (!format) throw new Error('Unsupported original');
+    const original = await uploadBufferToR2({
+      body: buffer,
+      contentType: 'image/' + format,
+      key: `v3/playbooks/original/${hash}.${format}`,
+    });
+    if (!original.ok) throw new Error('Original upload failed');
+  }
   const result = await uploadBufferToR2({
     body,
     contentType: 'image/webp',
@@ -82,8 +101,29 @@ export async function persistCover(url: string, hash: string, kind: 'image' | 'f
   return result.url;
 }
 
-// Keep externally hosted reference-only images at the original URL.
+// Public image licenses are separate from the Pixexid catalogue license.
+export function pixexidCredit(ref: string) {
+  const slug = ref.match(/^https:\/\/media\.pixexid\.com\/([a-z0-9-]+)\//)?.[1];
+  if (
+    !slug ||
+    ![
+      'spring-ridge-walk-leaf-collage-slice-1d5e0d44',
+      'red-crosshatch-portrait-of-an-old-astronomer-fca9cc5e',
+      'glow-retro-poster-of-a-bass-player-and-boy-6b2eb59a',
+    ].includes(slug)
+  )
+    return;
+  return { author: '@unreal', url: 'https://pixexid.com/i/' + slug };
+}
+
 export function reusableCover(repo: string, ref: string, video: string) {
+  if (
+    (repo === 'pixexid/image-prompt-patterns' && pixexidCredit(ref)) ||
+    (repo === 'ZeroLu/awesome-nanobanana-pro' &&
+      /^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]+$/i.test(ref))
+  ) {
+    return { url: ref, kind: 'image' as const };
+  }
   const base = `https://raw.githubusercontent.com/${repo}/`;
   if (
     ref.startsWith(base) &&

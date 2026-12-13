@@ -64,7 +64,7 @@ export default async function PlaybookDetailPage({
     listPublishedPlaybooks({ vertical: pb.vertical, limit: 4 }).catch(() => []),
   ]);
   const tx = getExtraMessages(locale).explore;
-  const feed = feeds.find(f=>f.repo===pb.sourceRepo);
+  const feed = feeds.find(f=>f.repo===pb.sourceRepo) || (pb.sourceRepo==='ZeroLu/awesome-nanobanana-pro'?{repo:pb.sourceRepo,license:'CC BY 4.0'}:undefined);
   const pbExtra = getV3ExtraI18n(locale).playbooksExtra;
 
   let navUser: NavUserSummary = { authenticated: false };
@@ -145,7 +145,7 @@ export default async function PlaybookDetailPage({
               <PlaybookImage
                 src={heroImage}
                 alt={pb.title}
-                className="h-full max-h-[520px] w-full object-cover"
+                className="h-full max-h-[520px] w-full object-contain"
               />
             ) : (
               <div className="dot-grid flex h-80 flex-col items-center justify-center p-8 text-center">
@@ -276,7 +276,7 @@ export default async function PlaybookDetailPage({
             {pb.sourceUrl && (
               <div className="flex items-center justify-between rounded-xl border border-[#E7E4DC] bg-white px-4 py-3 text-xs text-[#666259]">
                 <span>{pbExtra.sourceLabel} <a href={feed ? 'https://github.com/'+feed.repo : pb.sourceUrl} target="_blank" rel="noreferrer" className="underline">{pb.sourceRepo.startsWith('pixexid/')?'Image prompt patterns, by pixexid':pb.sourceRepo || pb.sourceAuthor}</a>
-                  {feed && <> · {pb.sourceRepo.startsWith('uniqaiapp/') ? 'UniqAI' : pb.sourceAuthor} · <a className="underline" href={feed.license==='CC0 1.0'?'https://creativecommons.org/publicdomain/zero/1.0/':'https://creativecommons.org/licenses/by/4.0/'}>{feed.license}</a></>}</span>
+                  {feed && <> · {pb.sourceRepo.startsWith('uniqaiapp/') ? 'UniqAI' : pb.sourceAuthor}{pb.sourceRepo.startsWith('pixexid/')&&pb.sourceUrl.startsWith('https://pixexid.com/i/')&&<a className="underline" href={pb.sourceUrl}> · Pixexid ↗</a>} · <a className="underline" href={feed.license==='CC0 1.0'?'https://creativecommons.org/publicdomain/zero/1.0/':'https://creativecommons.org/licenses/by/4.0/'}>{feed.license}</a></>}</span>
                 <a
                   href={pb.sourceUrl}
                   target="_blank"

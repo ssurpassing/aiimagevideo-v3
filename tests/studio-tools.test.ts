@@ -69,3 +69,24 @@ test('cover parsing handles nested files, external references and attributed vid
   assert.equal(reusableCover('itgoyo/awesome-seedance-prompt', '', url)?.kind, 'frame');
   assert.equal(reusableCover('example/repo', '', url), undefined);
 });
+
+test('archive verified source images and retain their attribution', () => {
+  const repo = 'pixexid/image-prompt-patterns';
+  const slug = 'spring-ridge-walk-leaf-collage-slice-1d5e0d44';
+  const original = `https://media.pixexid.com/${slug}/f54c86140516/original.webp`;
+  const [entry] = parseFeed(
+    JSON.stringify([{
+      title: 'Spring Ridge',
+      exact_prompt: 'A small rowboat floating on a lake, morning mist and dramatic lighting in a forest.',
+      image_urls: { original, 1024: original.replace('original', '1024') },
+    }]),
+    { repo, branch: 'main', filePath: 'data/cases.json', mediaType: 'image' },
+  );
+  assert.deepEqual(entry.cover, { url: original, kind: 'image' });
+  assert.equal(entry.sourceAuthor, '@unreal');
+  assert.equal(entry.sourceUrl, `https://pixexid.com/i/${slug}`);
+  assert.equal(reusableCover(repo, original.replace(slug, 'unknown'), ''), undefined);
+  const attachment = 'https://github.com/user-attachments/assets/598b540a-ffd1-4609-b11b-fb786a436475';
+  assert.equal(reusableCover('ZeroLu/awesome-nanobanana-pro', attachment, '')?.kind, 'image');
+  assert.equal(reusableCover('other/repo', attachment, ''), undefined);
+});

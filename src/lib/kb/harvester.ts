@@ -1,4 +1,4 @@
-import { resolveMedia, persistCover, reusableCover } from './covers';
+import { resolveMedia, persistCover, reusableCover, pixexidCredit } from './covers';
 import { feeds, interleave } from './sources';
 import { getModelDefinition } from '@/lib/ai/model-catalog';
 import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
@@ -339,6 +339,11 @@ function parseGitHubMarkdown(markdown: string, src: Source) {
     if (srcM?.[1]) sourceUrl = srcM[1].trim();
     else sourceUrl = body.match(/\[Original Source\]\((https:\/\/[^)]+)\)/i)?.[1] || sourceUrl;
 
+    const attribution = body.match(/^\*Source:\s*[^\n]*?\[([^\]]+)\]\((https:\/\/[^)]+)\)/im);
+    if (attribution) {
+      author = attribution[1];
+      sourceUrl = attribution[2];
+    }
     const ratio =
       body.match(/alt="Aspect ratio-(\d+:\d+)"/i)?.[1] ||
       body.match(/^[^\n]{0,25}\b(16:9|9:16|1:1|3:4|4:5|4:3)\b/m)?.[1];
@@ -361,6 +366,7 @@ function parseJson(text: string): Candidate[] {
       desc: (str(row.why) || str(row.description)).slice(0, 240),
       refImage:
         str(row.image) ||
+        (pixexidCredit(str(row.image_urls?.original)) && str(row.image_urls.original)) ||
         str(row.image_urls?.['1024']) ||
         str(row.image_urls?.['512']) ||
         str(row.thumbnail),
@@ -394,6 +400,8 @@ export function parseFeed(text: string, src: Source) {
     )
       return [];
     const referenceImageUrl = resolveMedia(row.refImage || '', src);
+    const credit =
+      src.repo === 'pixexid/image-prompt-patterns' ? pixexidCredit(referenceImageUrl) : undefined;
     const cover = reusableCover(src.repo, referenceImageUrl, resolveMedia(row.videoUrl || '', src));
     const hash = hashPrompt(promptText);
     const a = analyzeAndBuildReport(title, promptText, row.desc, model.id, row.ratio);
@@ -417,8 +425,11 @@ export function parseFeed(text: string, src: Source) {
         referenceImageUrl,
         cover,
         sourceRepo: src.repo,
-        sourceAuthor: (row.author || src.repo.split('/')[0]).slice(0, 60),
-        sourceUrl: row.sourceUrl || `https://github.com/${src.repo}/blob/${src.branch}/${src.filePath}`,
+        sourceAuthor: (credit?.author || row.author || src.repo.split('/')[0]).slice(0, 60),
+        sourceUrl:
+          credit?.url ||
+          row.sourceUrl ||
+          `https://github.com/${src.repo}/blob/${src.branch}/${src.filePath}`,
         aspectRatio: a.aspectRatio,
       },
     ];
