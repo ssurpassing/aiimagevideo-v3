@@ -3,7 +3,7 @@ import { excluded } from './events';
 import type { OpsWindow } from './range';
 
 // Session entry, then account outcomes once per account in the reporting window.
-export function briefQuery(range: Pick<OpsWindow, 'start' | 'end'>, internal = false) {
+export function briefQuery(range: Pick<OpsWindow, 'start' | 'end'>, internal = false, entry: 'briefOpen' | 'view' = 'briefOpen') {
   return sql`with bounds as (
     select ${new Date(range.start).toISOString()}::timestamptz a,
            ${new Date(range.end).toISOString()}::timestamptz b
@@ -13,7 +13,7 @@ export function briefQuery(range: Pick<OpsWindow, 'start' | 'end'>, internal = f
       and kind in ('briefOpen','referenceUpload','view','direct','plan')
   ), entries as (
     select distinct on (visitor) visitor,subject,at from events
-    where kind='briefOpen' order by visitor,at,id
+    where kind=${entry} order by visitor,at,id
   ), visits as (
     select f.visitor,f.subject,f.at,
       (array_agg(e.actor order by e.at,e.id) filter(where e.actor is not null))[1] uid,

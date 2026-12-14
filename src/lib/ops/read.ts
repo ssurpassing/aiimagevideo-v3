@@ -141,6 +141,16 @@ export async function readOps(p: URLSearchParams) {
   const recent =
     await db.execute(sql`select created_at at time zone 'UTC' at,model,status,cost_credits credits,id from ai_task where scene in ('v3-studio','v3-stitch')
    and created_at at time zone 'UTC'>=${begin}::timestamptz and created_at at time zone 'UTC'<${end}::timestamptz and (${internal} or user_id not in (${excluded})) order by created_at desc limit 8`);
-  if (mode === 'seo') summary.briefs = await db.execute(briefQuery(range, internal));
+  if (mode === 'seo') {
+    const [research] = await db.execute(sql`select value from v3_ops_control where key='research'`);
+    state.research = research?.value;
+    summary.briefs = await db.execute(briefQuery(range, internal));
+    const entries = await db.execute(briefQuery(range, internal, 'view'));
+    const researchData = research?.value as import('./research').Research | undefined;
+    summary.entries = entries.filter(r => researchData?.drafts.some(d => d.target === r.subject));
+    summary.savedIdeas = await db.execute(sql`select source_url url from v3_kb_playbook
+      where source_url in (select elem->>'url' from v3_ops_control c,
+        jsonb_array_elements(c.value->'ideas') elem where c.key='research')`);
+  }
   return { ...common, range, summary, catalog, recent };
 }

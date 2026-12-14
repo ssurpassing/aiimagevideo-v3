@@ -44,7 +44,7 @@ export const intentSQL = sql`with messages as (
 export async function insights() {
   const db = getDb();
   const now = Date.now();
-  const [segments, intents, [covers], failures, briefs] = await Promise.all([
+  const [segments, intents, [covers], failures, briefs, opportunities] = await Promise.all([
     db.execute(personaSQL),
     db.execute(intentSQL),
     db.execute(sql`select count(*) filter(where preview_image_url='' and reference_image_url='')::int missing,
@@ -53,8 +53,12 @@ export async function insights() {
  where scene='v3-studio' and created_at>now()-interval '24 hours' and user_id not in (${excluded})
  group by model having count(*) filter(where status='failed')>0 order by failed desc limit 5`),
     db.execute(briefQuery({start: now - 30 * 86400000, end: now})),
+    db.execute(sql`select d->>'keyword' keyword, d->>'target' target, d->'existing' existing,
+      jsonb_array_length(d->'evidence') domains, d->'fresh' new_urls
+      from v3_ops_control c, jsonb_array_elements(c.value->'drafts') d where c.key='research' limit 8`),
   ]);
   return {
+    seoOpportunities: Array.from(opportunities),
     studioBriefs30d: Array.from(briefs),
     segments30d: Array.from(segments),
     intents30d: Array.from(intents),
@@ -64,7 +68,7 @@ export async function insights() {
 }
 
 export const analystRules =
-  'Use only supplied aggregates. Segments are mutually exclusive creators who chatted or attempted creation in the rolling 30 days ending now, excluding admins and test accounts. segChat means no task, segPending means attempted but no completion, segMixed completed both media types. repeat means completed on 2+ distinct days. buyers have a recorded payment or current subscription. Intents are approximate keyword counts of message parts, users may overlap. Do not infer demographics, LTV, churn, causality or quote conversations. Separate this window from yesterday and all-time KPIs. Give evidence with denominator, limitations for small samples, and up to three prioritized actions with an owner role, success metric and review time. Do not claim you executed actions.';
+  'Use only supplied aggregates. SEO opportunities are competitor sitemap matches, not ranking or search volume. Relate them to studioBriefs30d and suggest an experiment for an existing page before proposing a new URL. Segments are mutually exclusive creators who chatted or attempted creation in the rolling 30 days ending now, excluding admins and test accounts. segChat means no task, segPending means attempted but no completion, segMixed completed both media types. repeat means completed on 2+ distinct days. buyers have a recorded payment or current subscription. Intents are approximate keyword counts of message parts, users may overlap. Do not infer demographics, LTV, churn, causality or quote conversations. Separate this window from yesterday and all-time KPIs. Give evidence with denominator, limitations for small samples, and up to three prioritized actions with an owner role, success metric and review time. Do not claim you executed actions.';
 
 export function reportOptions(provider: string, model: string) {
   return {

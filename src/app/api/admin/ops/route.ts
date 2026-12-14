@@ -1,3 +1,6 @@
+import { refreshResearch, type Research } from '@/lib/ops/research';
+import { persistedDraft } from '@/lib/kb/harvester';
+import { control } from '@/lib/ops/events';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkAdminAccess } from '@/lib/auth/admin-guard';
@@ -48,9 +51,12 @@ const input = z.object({
     'suspend',
     'note',
     'costs',
+    'research',
+    'saveIdea',
     'analyze',
     'inventory',
   ]),
+  idea: z.string().max(300).optional(),
   id: z.string().min(1).max(128).optional(),
   value: z.boolean().optional(),
   note: z.string().max(500).optional(),
@@ -74,7 +80,14 @@ export async function POST(req: Request) {
   const actor = access.user?.id;
   try {
     await ensureOps();
-    if (action === 'sync') {
+    if (action === 'research') {
+      await refreshResearch();
+    } else if (action === 'saveIdea') {
+      const research = await control<Research|null>('research', null);
+      const idea = research?.ideas.find(row => row.url === parsed.data.idea);
+      if (!idea || idea.asset) return bad();
+      await persistedDraft(idea, new URL(idea.url).hostname);
+    } else if (action === 'sync') {
       const [t] = await db.execute(
         sql`select id from ai_task where id=${id || ''} and scene='v3-studio' and provider='kie' and status in ('pending','processing')`,
       );
@@ -140,7 +153,7 @@ export async function POST(req: Request) {
       });
       if (config) await getRuntimeConfigs(true);
     }
-    if (['sync', 'inventory', 'analyze'].includes(action))
+    if (['sync', 'inventory', 'analyze', 'research', 'saveIdea'].includes(action))
       await record('audit', action, actor, { target: id });
     invalidateSwrPrefix('admin:');
     return Response.json({ ok: true });

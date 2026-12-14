@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RefreshCw, CircleAlert, Loader2, Download, ArrowUpRight, Activity } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
+import type { Research } from '@/lib/ops/research';
 import { industryWorkflows, briefSubject } from '@/lib/seo/workflows';
 import { opsText, storeText } from '@/lib/i18n/ui-extra';
 import { estimatedCost, localDay } from '@/lib/ops/range';
@@ -27,6 +28,7 @@ type Snapshot = {
   catalog: Catalog[];
   range: { bucket: number; start: number; end: number };
   state: {
+    research?: Research;
     machine: Row;
     alerts: Row;
     inventory: {
@@ -774,6 +776,9 @@ function Desk({ params }: { params: string }) {
           </>
         );
       case 'seo': {
+        const research = state.research;
+        const entries = new Map((s.entries || []).map(r => [r.subject,r]));
+        const saved = new Set((s.savedIdeas || []).map(r => r.url));
         const segments = new Map((s.briefs || []).map((row) => [row.subject, row]));
         const industryRows = Object.entries(industryWorkflows).flatMap(([key, guide]) =>
           ['photo', 'motion'].map((shot) => {
@@ -788,6 +793,62 @@ function Desk({ params }: { params: string }) {
         );
         return (
           <>
+            <Panel title={t('researchTitle')} extra={<button disabled={working} onClick={() => void act('research', {}, false)}>
+              {working ? '…' : t('researchScan')}
+            </button>}>
+              {!research ? <p>{t('researchEmpty')}</p> : <>
+                <p className="mb-2 text-xs">{date(research.at)} · {t('researchScope')}</p>
+                <Grid items={[
+                  [t('researchPages'), research.tracked],
+                  [t('researchAdded'), research.added.length],
+                  [t('researchDrafts'), research.drafts.length],
+                  [t('researchImported'), research.imported],
+                ]} />
+                <div className="my-3 flex flex-wrap gap-2 text-xs">
+                  {Object.entries(research.origins).map(([host,count]) =>
+                    <span key={host} className="rounded-lg bg-stone-100 px-2 py-1">{host} · {count}</span>)}
+                </div>
+                {!!research.failed.length && <p className="break-all text-xs text-amber-800">{t('researchFailed')} {research.failed.join(' · ')}</p>}
+                {!!research.added.length && <details className="mt-2 text-xs">
+                  <summary className="cursor-pointer">{t('researchAdded')}</summary>
+                  {research.added.map(url=><a className="block break-all py-1 underline" key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}
+                </details>}
+              </>}
+            </Panel>
+            {research && <Panel title={t('researchDrafts')}>
+              <p className="mb-3 text-xs">{t('researchMethod')}</p>
+              {research.drafts.map(draft => {
+                const e = entries.get(draft.target);
+                return <details key={draft.target} className="border-t border-stone-200 py-3">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    {draft.keyword} · {t(draft.existing ? 'researchUpdate' : 'researchNew')} · {draft.evidence.length} {t('researchDomains')}
+                    {draft.fresh > 0 && <strong className="ml-2 text-emerald-700">+{draft.fresh}</strong>}
+                  </summary>
+                  <div className="my-2 break-all text-xs">
+                    {draft.existing ? <a href={draft.target} className="underline" target="_blank" rel="noreferrer">{draft.target}</a> : draft.target}
+                    {draft.existing && <div className="mt-2 flex flex-wrap gap-3">{['visit','uploads','intent','renders','newbuyers'].map(k =>
+                      <span key={k}>{t(k)} · {e?.[k] ?? 0}</span>)}</div>}
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs">{draft.evidence.map(u=>
+                    <a key={u} href={u} className="underline" target="_blank" rel="noreferrer">{new URL(u).hostname} ↗</a>)}</div>
+                  <div className="my-3 whitespace-pre-line rounded-lg bg-stone-50 p-3 text-sm">{draft.draft}</div>
+                  <a className="text-xs underline" href={'data:text/markdown;charset=utf-8,'+encodeURIComponent(draft.draft)}
+                    download={draft.target.split('/').pop()+'.md'}>{t('researchDownload')}</a>
+                </details>;
+              })}
+            </Panel>}
+            {research && <Panel title={t('researchIdeas')} extra={<Link href="/admin/playbooks?status=draft">{t('researchReview')} ↗</Link>}>
+              <p className="mb-2 text-xs">{t('researchNote')}</p>
+              <div className="max-h-96 overflow-y-auto">
+                {research.ideas.map(row=><details key={row.url} className="border-t border-stone-200 py-2 text-sm">
+                  <summary className="cursor-pointer break-words">{row.title} · {row.asset ? 'CC0' : new URL(row.url).hostname}</summary>
+                  <p className="my-2">{row.prompt}</p>
+                  <a className="mr-4 underline" href={row.url} target="_blank" rel="noreferrer">{t('researchSource')} ↗</a>
+                  {saved.has(row.url) ? <span>{t('researchSaved')}</span> :
+                    !row.asset && <button disabled={working} onClick={()=>void act('saveIdea',{idea:row.url},false)}>{t('researchSave')}</button>}
+                </details>)}
+              </div>
+            </Panel>}
             <Panel title={t('briefPerformance')}>
               <p className="mb-3 text-xs">{t('briefMethod')}</p>
               {rows(['subject', 'visit', 'uploads', 'intent', 'renders', 'newbuyers'], [...industryRows, ...segments.values()])}

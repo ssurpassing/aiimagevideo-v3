@@ -5,6 +5,10 @@ import { v3KbPlaybook } from '@/lib/db/schema';
 
 export const VERTICALS = [
   { id: 'all', label: 'All Verticals', labelZh: '全部垂类' },
+  { id: 'product-photo', label: 'Product photography', labelZh: '商品摄影' },
+  { id: 'commercial-ad', label: 'Video ads', labelZh: '商业广告' },
+  { id: 'packaging', label: 'Packaging', labelZh: '品牌包装' },
+  { id: 'material-background', label: 'Materials & backgrounds', labelZh: '材质背景' },
   { id: 'ecommerce', label: 'E-commerce Hero', labelZh: '电商主图' },
   { id: 'social-media', label: 'Social & Bento', labelZh: '社媒信息图' },
   { id: 'brand-poster', label: 'Brand Posters', labelZh: '品牌海报' },

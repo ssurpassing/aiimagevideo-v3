@@ -85,7 +85,7 @@ export default async function PlaybookDetailPage({
 
   const report = pb.reportJson;
   const heroImage = pb.previewImageUrl || pb.referenceImageUrl;
-  const label = heroImage.includes('/v3/playbooks/ai/')?'kbAiCover':heroImage.includes('/v3/playbooks/frame/')?'kbFrame':heroImage.includes('/v3/playbooks/image/')?'kbThumb':'';
+  const label = pb.sourceAuthor === 'CC0' ? 'cc0Reference' : heroImage.includes('/v3/playbooks/ai/')?'kbAiCover':heroImage.includes('/v3/playbooks/frame/')?'kbFrame':heroImage.includes('/v3/playbooks/image/')?'kbThumb':'';
   const base = getAppBaseUrl();
   const jsonLd = [
     {

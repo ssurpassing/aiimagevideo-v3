@@ -200,6 +200,7 @@ export default async function PlaybooksPage({
                         </p>
                       </div>
                     )}
+                    {pb.sourceAuthor === 'CC0' && <span className="absolute bottom-3 left-3 rounded bg-black/75 px-2 py-1 text-xs text-white">{opsText(locale,'cc0Reference')}</span>}
                     {img?.includes('/v3/playbooks/ai/') && <span className="absolute bottom-3 left-3 rounded bg-black/70 px-2 py-1 text-xs text-white">{opsText(locale,'kbAiCover')}</span>}
                     <div className="absolute right-3 top-3 rounded-full bg-white/92 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#141413] border border-[#E7E4DC]">
                       {pb.qualityScore}{tx.scoreUnit}

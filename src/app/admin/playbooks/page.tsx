@@ -36,6 +36,10 @@ type AdminPlaybook = {
 };
 
 const VERTICAL_OPTIONS = [
+  'product-photo',
+  'commercial-ad',
+  'packaging',
+  'material-background',
   'ecommerce',
   '3d-product',
   'brand-poster',
@@ -52,7 +56,8 @@ export default function AdminPlaybooksPage() {
   const [items, setItems] = useState<AdminPlaybook[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('status') === 'draft' ? 'draft' : 'all');
   const [verticalFilter, setVerticalFilter] = useState('all');
   const [notice, setNotice] = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
 

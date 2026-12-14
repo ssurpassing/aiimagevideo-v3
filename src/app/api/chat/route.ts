@@ -547,6 +547,10 @@ export async function POST(req: Request) {
           vertical: z
             .enum([
               'all',
+              'product-photo',
+              'commercial-ad',
+              'packaging',
+              'material-background',
               'ecommerce',
               'social-media',
               'brand-poster',

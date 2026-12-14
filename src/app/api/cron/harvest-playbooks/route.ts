@@ -1,3 +1,4 @@
+import { refreshResearch } from '@/lib/ops/research';
 import crypto from 'crypto';
 import { after } from 'next/server';
 import { runAutoCovers } from '@/lib/kb/auto-covers';
@@ -9,6 +10,13 @@ import { checkAdminAccess } from '@/lib/auth/admin-guard';
 import { runPlaybookHarvest } from '@/lib/kb/harvester';
 
 export const maxDuration = 600;
+
+function queueResearch() {
+  after(async () => {
+    try { await refreshResearch(); }
+    catch { await record('research', 'failed'); }
+  });
+}
 
 function queueCovers(runId: string) {
   after(async () => {
@@ -42,6 +50,7 @@ export async function GET(req: Request) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
   }
+  queueResearch();
   const result = await runPlaybookHarvest({ triggerType: 'vercel_cron', maxAdd: 24 });
   queueCovers(result.runId);
   return Response.json(result);
@@ -54,7 +63,12 @@ export async function POST(req: Request) {
       return Response.json({ error: 'Admin access required' }, { status: 401 });
     }
   }
-  const body = (await req.json().catch(() => ({}))) as { maxAdd?: number };
+  const body = (await req.json().catch(() => ({}))) as { maxAdd?: number; researchOnly?: boolean };
+  if (body.researchOnly === true) {
+    const result = await refreshResearch();
+    return Response.json(result ? { tracked: result.tracked, failed: result.failed, imported: result.imported, drafts: result.drafts.length, ideas: result.ideas.length } : { busy: true });
+  }
+  queueResearch();
   const result = await runPlaybookHarvest({
     triggerType: 'manual_admin',
     maxAdd: Math.min(50, Math.max(1, Number(body.maxAdd) || 24)),

@@ -1,3 +1,4 @@
+import { commercial } from './commercial';
 import { resolveMedia, persistCover, reusableCover, pixexidCredit } from './covers';
 import { feeds, interleave } from './sources';
 import { getModelDefinition } from '@/lib/ai/model-catalog';
@@ -442,11 +443,55 @@ export function parseFeed(text: string, src: Source) {
 
 const globalForSeed = globalThis as unknown as { __v3FlagshipSeeded?: boolean };
 
+// Reviewed sources only. New items are private until approved in the playbook editor.
+export async function persistedDraft(item: import('../ops/discovery').Inspiration, sourceRepo: string) {
+  const db = getDb();
+  const contentHash = hashPrompt('discovery:' + item.url);
+  const [existing] = await db.select({ id: v3KbPlaybook.id }).from(v3KbPlaybook)
+    .where(eq(v3KbPlaybook.sourceUrl, item.url)).limit(1);
+  if (existing) return false;
+  const motion = item.category === 'commercial-ad';
+  const modelFamily = motion ? 'veo-3-1' : 'nano-banana-3';
+  const aspectRatio = motion ? '9:16' : '4:5';
+  const previewImageUrl = item.asset ? await persistCover(item.asset, contentHash, 'image') : '';
+  const a = analyzeAndBuildReport(item.title, item.prompt, '', modelFamily, aspectRatio);
+  const result = await db.insert(v3KbPlaybook).values({
+    id: 'research-' + contentHash, contentHash, slug: slugify(item.title, contentHash),
+    title: item.title, summary: item.prompt, promptTemplate: item.prompt, vertical: item.category,
+    variablesJson: a.variables, reportJson: a.report, techniquesJson: a.techniques,
+    mediaType: motion ? 'video' : 'image', modelFamily, aspectRatio, previewImageUrl,
+    sourceRepo, sourceUrl: item.url, sourceAuthor: item.asset ? 'CC0' : '',
+    status: 'draft', publishedAt: null,
+  }).onConflictDoNothing().returning({ id: v3KbPlaybook.id });
+  invalidateSwrPrefix('admin:playbooks:');
+  return result.length > 0;
+}
+
+export function commercialSeeds() {
+  return commercial.map(([vertical, slug, title, titleZh, promptTemplate, sourceRepo, sourceUrl]) => {
+    const motion = vertical === 'commercial-ad';
+    const modelFamily = motion ? 'veo-3-1' : 'nano-banana-3';
+    const aspectRatio = motion ? '9:16' : '4:5';
+    const summary = promptTemplate.split('. ')[0] + '.';
+    const a = analyzeAndBuildReport(title, promptTemplate, summary, modelFamily, aspectRatio);
+    return {
+      id: 'pb-cc0-' + slug, slug, title, titleZh, summary, vertical, modelFamily, aspectRatio,
+      contentHash: hashPrompt(promptTemplate), mediaType: motion ? 'video' : 'image',
+      variablesJson: a.variables, reportJson: { ...a.report, recommendedAspectRatio: aspectRatio,
+        targetAudience: 'Product photographers, brand designers and online merchants',
+        visualFormula: { ...a.report.visualFormula, subject: summary } },
+      techniquesJson: a.techniques, qualityScore: a.qualityScore, difficulty: a.difficulty,
+      promptTemplate, sourceRepo, sourceUrl, sourceAuthor: 'CC0',
+      previewImageUrl: '/playbooks/cc0/' + slug + '.webp',
+    };
+  });
+}
+
 export async function ensureFlagshipPlaybooksSeeded(force = false): Promise<number> {
   if (!force && globalForSeed.__v3FlagshipSeeded) return 0;
   const db = getDb();
   let inserted = 0;
-  for (const pb of FLAGSHIP_PLAYBOOKS) {
+  for (const pb of [...FLAGSHIP_PLAYBOOKS, ...commercialSeeds()]) {
     const res = await db
       .insert(v3KbPlaybook)
       .values({

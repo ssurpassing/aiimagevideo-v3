@@ -86,6 +86,8 @@ test('ops aggregates full ledger separately from filtered V3 usage', async (t) =
     ('b','briefOpen','product-image-to-video','{"visitor":"v"}',now()-interval '7 minutes'),
     ('b','referenceUpload','','{"visitor":"v"}',now()-interval '6 minutes'),
     ('a','briefOpen','ai-product-image-generator','{"visitor":"internal"}',now()-interval '6 minutes')`);
+  const entries = await db.execute(briefQuery(windowFor(new URLSearchParams('period=7'), Date.now()+1000), false, 'view'));
+  assert.deepEqual(entries.rows,[{subject:'/studio',visit:1,uploads:1,intent:1,renders:1,newbuyers:1}]);
   const briefs = await db.execute(briefQuery(windowFor(new URLSearchParams('period=7'),Date.now()+1000)));
   assert.deepEqual(briefs.rows,[{subject:'grok-ai-generator',visit:1,uploads:1,intent:1,renders:1,newbuyers:1}]);
   await pg.exec("delete from v3_ops_event where kind in ('briefOpen','referenceUpload')");
