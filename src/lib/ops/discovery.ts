@@ -84,3 +84,10 @@ export function comparePages(current: string[], previous?: string[]) {
   const known = new Set(previous || current);
   return current.filter(page => !known.has(page));
 }
+
+export function colorTexture(files: Record<string, { '1k'?: { jpg?: { url?: string } } }>) {
+  for (const name of ['Diffuse', 'Albedo', 'col_1', 'col_2', 'col_03']) {
+    const url = files[name]?.['1k']?.jpg?.url;
+    if (url?.startsWith('https://dl.polyhaven.org/file/ph-assets/Textures/')) return url;
+  }
+}

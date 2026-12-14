@@ -15,7 +15,7 @@
 - 设计索引来自 Packaging of the World、The Dieline、designboom、Colossal 的公开 RSS，保留来源标题和链接，按主题匹配站内提示词。后台可转为私有草稿。Poly Haven、ambientCG、Cleveland Museum of Art 每日各轮询一个开放素材候选，校验来源并用 R2 持久化预览，按来源去重。新采集内容不自动公开，模板管理员负责审核。Openverse 待复核素材不接入。
 - Explore 新增 product-photo、commercial-ad、packaging、material-background，首批 12 个已审核 CC0 素材及自写模板见 src/lib/kb/commercial.ts。参考图具名标注，文件在 public/playbooks/cc0。所有权说明见 [Poly Haven](https://polyhaven.com/license)、[ambientCG](https://docs.ambientcg.com/license/)、[CMA](https://www.clevelandart.org/open-access)。
 - /admin?view=seo 监测 5 家竞品的 9 份地图，以目标主题和默认语言路径为限。首次成功采集为基准。按 9 组买家意图生成英文 Markdown 文案草稿，区分已有场景与候选页面，未发布。运营日报只接收固定关键词与聚合数据。按时段首个 view 分组，生成及首付按账号去重，所有渠道，非关键词排名或因果归因。保留原 briefOpen 独立统计。
-- 本地类型检查与 47 项自动化测试通过。
+- 本地类型检查与 48 项自动化测试通过。首次扫描五家站点命中 255 个相关网址，形成 9 份草稿。Poly Haven 兼容 Diffuse、Albedo 及独立颜色层。部署需同步 public/playbooks/cc0 目录并在镜像构建前确认文件完整。
 
 ### 2026-12-14 明确需求的提示词整理
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { comparePages, draftPages, readDesignFeed, readMap } from '../src/lib/ops/discovery';
+import { colorTexture, comparePages, draftPages, readDesignFeed, readMap } from '../src/lib/ops/discovery';
 import { commercialSeeds } from '../src/lib/kb/harvester';
 import { VERTICALS } from '../src/lib/kb/search';
 import { getExtraMessages } from '../src/lib/i18n/ui-extra';
@@ -46,4 +46,11 @@ test('four Explore categories have distinct local references, editable prompts a
     for (const locale of ['en','zh','es','fr','ja','ko'] as const)
       assert.ok(getExtraMessages(locale).explore.verticals[x.vertical]);
   }
+});
+test('Poly Haven selects a 1K color layer rather than a normal map', () => {
+  const url='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_07/fabric_pattern_07_col_1_1k.jpg';
+  const layer={'1k':{jpg:{url}}};
+  assert.equal(colorTexture({col_1:layer}),url);
+  assert.equal(colorTexture({nor_gl:layer}),undefined);
+  assert.equal(colorTexture({Diffuse:{'1k':{jpg:{url:'https://example.org/image'}}}}),undefined);
 });

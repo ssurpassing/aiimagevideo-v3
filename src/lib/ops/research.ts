@@ -5,7 +5,7 @@ import { USE_CASE_CATALOG } from '@/lib/seo/catalog';
 import guides from '@/lib/seo/guide-paths.json';
 import { persistedDraft } from '@/lib/kb/harvester';
 import { control, ensureOps, saveSQL, record } from './events';
-import { comparePages, draftPages, readDesignFeed, readMap, type Inspiration } from './discovery';
+import { colorTexture, comparePages, draftPages, readDesignFeed, readMap, type Inspiration } from './discovery';
 import { localDay } from './range';
 
 const maps = [
@@ -37,8 +37,8 @@ async function openAsset(site: string, day: number): Promise<Inspiration> {
     const names = Object.keys(options).filter(k => /^(marble|plaster|denim|leather|fabric|wood_table|concrete_floor|clay_plaster)[a-z0-9_]*$/.test(k)).sort();
     const key = names[day % names.length];
     if (!key) throw new Error('No textures');
-    const file = JSON.parse(await fetchText('https://api.polyhaven.com/files/'+key)).Diffuse?.['1k']?.jpg?.url;
-    if (!file?.startsWith('https://dl.polyhaven.org/file/ph-assets/Textures/')) throw new Error('Texture unavailable');
+    const file = colorTexture(JSON.parse(await fetchText('https://api.polyhaven.com/files/'+key)));
+    if (!file) throw new Error('Texture unavailable');
     return { title: key.replaceAll('_',' '), url:'https://polyhaven.com/a/'+key, asset:file, category:'material-background',
       prompt:'Set [product] on a continuous '+key.replaceAll('_',' ')+' surface. Match the scale of the grain to the object. Use a soft window reflection and preserve its label.' };
   }
@@ -91,7 +91,10 @@ export async function refreshResearch() {
       });
     }));
     await Promise.all(feeds.map(url=>collect(url,async()=>{
-      const xml = await fetchText(url);
+      const xml = await fetchText(url).catch(async err => {
+        if (err?.name !== 'TimeoutError' && !/fetch failed|Upstream HTTP 5/.test(err?.message)) throw err;
+        return fetchText(url);
+      });
       if (!xml.includes('<item')) throw new Error('No items');
       ideas.push(...readDesignFeed(xml,url));
     })));
