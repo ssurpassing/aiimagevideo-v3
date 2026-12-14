@@ -1,3 +1,4 @@
+import { designTemplate } from '../ops/discovery';
 import { commercial } from './commercial';
 import { resolveMedia, persistCover, reusableCover, pixexidCredit } from './covers';
 import { feeds, interleave } from './sources';
@@ -446,21 +447,24 @@ const globalForSeed = globalThis as unknown as { __v3FlagshipSeeded?: boolean };
 // Reviewed sources only. New items are private until approved in the playbook editor.
 export async function persistedDraft(item: import('../ops/discovery').Inspiration, sourceRepo: string) {
   const db = getDb();
-  const contentHash = hashPrompt('discovery:' + item.url);
+  const design = designTemplate(item);
+  if (!item.asset && !design) return false;
+  const title = design?.title ?? item.title;
+  const contentHash = hashPrompt('discovery:' + (design ? item.prompt : item.url));
   const [existing] = await db.select({ id: v3KbPlaybook.id }).from(v3KbPlaybook)
     .where(eq(v3KbPlaybook.sourceUrl, item.url)).limit(1);
   if (existing) return false;
   const motion = item.category === 'commercial-ad';
   const modelFamily = motion ? 'veo-3-1' : 'nano-banana-3';
   const aspectRatio = motion ? '9:16' : '4:5';
-  const previewImageUrl = item.asset ? await persistCover(item.asset, contentHash, 'image') : '';
-  const a = analyzeAndBuildReport(item.title, item.prompt, '', modelFamily, aspectRatio);
+  const previewImageUrl = item.asset ? await persistCover(item.asset, contentHash, 'image') : design!.preview;
+  const a = analyzeAndBuildReport(title, item.prompt, '', modelFamily, aspectRatio);
   const result = await db.insert(v3KbPlaybook).values({
-    id: 'research-' + contentHash, contentHash, slug: slugify(item.title, contentHash),
-    title: item.title, summary: item.prompt, promptTemplate: item.prompt, vertical: item.category,
+    id: 'research-' + contentHash, contentHash, slug: slugify(title, contentHash),
+    title, summary: item.prompt, promptTemplate: item.prompt, vertical: item.category,
     variablesJson: a.variables, reportJson: a.report, techniquesJson: a.techniques,
     mediaType: motion ? 'video' : 'image', modelFamily, aspectRatio, previewImageUrl,
-    sourceRepo, sourceUrl: item.url, sourceAuthor: item.asset ? 'CC0' : '',
+    sourceRepo: design ? new URL(design.credit).hostname : sourceRepo, sourceUrl: design?.credit ?? item.url, sourceAuthor: 'CC0',
     status: 'draft', publishedAt: null,
   }).onConflictDoNothing().returning({ id: v3KbPlaybook.id });
   invalidateSwrPrefix('admin:playbooks:');

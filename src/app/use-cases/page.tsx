@@ -1,3 +1,4 @@
+import { publishedGuides } from '@/lib/ops/published';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Film, Image as ImageIcon, Layers, Sparkles } from 'lucide-react';
@@ -22,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function UseCasesIndexPage() {
-  const [locale, sessionUser] = await Promise.all([
+  const [reviewed, locale, sessionUser] = await Promise.all([
+    publishedGuides(),
     getServerLocale(),
     getCurrentUser(),
   ]);
@@ -67,7 +69,7 @@ export default async function UseCasesIndexPage() {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {USE_CASE_CATALOG.map((guide) => {
+          {[...USE_CASE_CATALOG,...reviewed].map((guide) => {
             const uc = localizedGuide(guide, locale);
             const models = resolveUseCaseModels(uc);
             return (

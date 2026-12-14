@@ -66,7 +66,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { maxAdd?: number; researchOnly?: boolean };
   if (body.researchOnly === true) {
     const result = await refreshResearch();
-    return Response.json(result ? { tracked: result.tracked, failed: result.failed, imported: result.imported, drafts: result.drafts.length, ideas: result.ideas.length } : { busy: true });
+    return Response.json(result ? { review: result.review, tracked: result.tracked, failed: result.failed, imported: result.imported, drafts: result.drafts.length, ideas: result.ideas.length } : { busy: true });
   }
   queueResearch();
   const result = await runPlaybookHarvest({

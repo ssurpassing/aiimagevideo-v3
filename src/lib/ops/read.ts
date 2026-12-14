@@ -144,13 +144,20 @@ export async function readOps(p: URLSearchParams) {
   if (mode === 'seo') {
     const [research] = await db.execute(sql`select value from v3_ops_control where key='research'`);
     state.research = research?.value;
+    const [run] = await db.execute(sql`select value from v3_ops_control where key='editorialRun'`);
+    state.editorialRun = run?.value;
+    summary.reviews = await db.execute(sql`select value->>'key' id, value->>'title' title,
+      value->>'href' href, value->>'status' status, value->>'reason' reason, value->>'model' model,
+      (value->>'at')::bigint::float8 at from v3_ops_control where key like 'editor:%'
+      order by changed desc limit 100`);
     summary.briefs = await db.execute(briefQuery(range, internal));
     const entries = await db.execute(briefQuery(range, internal, 'view'));
     const researchData = research?.value as import('./research').Research | undefined;
     summary.entries = entries.filter(r => researchData?.drafts.some(d => d.target === r.subject));
-    summary.savedIdeas = await db.execute(sql`select source_url url from v3_kb_playbook
-      where source_url in (select elem->>'url' from v3_ops_control c,
-        jsonb_array_elements(c.value->'ideas') elem where c.key='research')`);
+    summary.savedIdeas = await db.execute(sql`select distinct elem->>'url' url from v3_ops_control c,
+      jsonb_array_elements(c.value->'ideas') elem where c.key='research' and exists (
+        select 1 from v3_kb_playbook p where p.source_url=elem->>'url' or
+        (p.id like 'research-%' and p.prompt_template=elem->>'prompt'))`);
   }
   return { ...common, range, summary, catalog, recent };
 }

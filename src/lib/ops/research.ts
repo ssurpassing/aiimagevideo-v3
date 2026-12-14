@@ -1,3 +1,4 @@
+import { reviewResearch } from './review';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import { safeFetchPublicBuffer } from '@/lib/security/ssrf';
@@ -103,6 +104,12 @@ export async function refreshResearch() {
       ideas.push(idea);
       if (await persistedDraft(idea,site)) imported++;
     })));
+    const templates = new Map(ideas.filter(item=>!item.asset).map(item=>[item.prompt,item]));
+    for (const item of templates.values()) {
+      await collect(new URL(item.url).hostname, async () => {
+        if (await persistedDraft(item, new URL(item.url).hostname)) imported++;
+      });
+    }
     const pages = [...new Set(Object.values(snapshot).flatMap(s=>s.pages))];
     const origins: Record<string,number> = {};
     for (const page of pages) {
@@ -118,7 +125,8 @@ export async function refreshResearch() {
       await tx.execute(saveSQL('research',result));
     });
     await record('research','discovery',null,{imported,added:result.added,failed,tracked:pages.length});
-    return result;
+    const review = await reviewResearch(result);
+    return { ...result, review };
   } finally {
     await db.execute(sql`delete from v3_ops_control where key='researchLock' and value=to_jsonb(${at}::bigint)`);
   }

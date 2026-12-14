@@ -9,6 +9,13 @@
 
 ## 1. Current Project Progress & Status
 
+### 2026-12-14 AI 自动审核与发布
+
+- 每次 refreshResearch 保存快照后，按版本哈希将新增 SEO 内容和未人工编辑的 research-* CC0 草稿交给后台文本模型分批审核。设计订阅只用于匹配原创配方，同一配方按提示词去重，使用本地 CC0 参考图和其来源。模型审文本和来源元数据，不核验图片像素。没有额外付费生成流程。
+- 只采取结构化明确通过的决定。无效、漏项、超时和服务错误不发布，后续扫描重试。未通过保留，已撤回不重发。后台 /admin?view=seo 提供逐项结果、原因、上线链接和撤回。控制记录为 editor:* 和 editorialRun，历史为 v3_ops_event 的 editorial 与 audit。
+- 4 个新专题从审核通过的快照生成，加入 /use-cases 和 sitemap。已有 4 个专题只加英文示例，/ai-product-video-generator 沿用原 HTML 与链接，在服务端插入转义后的批准内容。未更改 DNS、支付或域名。自动审核部分取代下方原有人工发布路径。
+- 本地类型检查及 52 项测试通过。
+
 ### 2026-12-14 设计采集、Explore 商业素材与 SEO 监测
 
 - 沿用服务器每日 /api/cron/harvest-playbooks 的 GET/POST 排程。after 独立执行 refreshResearch，防重入锁 5 分钟。仅运行研究可向同一个已鉴权端点 POST {"researchOnly":true}，不触发 GitHub、Serper 或付费补图。研究快照在 v3_ops_control 的 research 和 researchMaps，历史变化在 v3_ops_event 的 research 事件。失败时保留该来源的最近成功基线。

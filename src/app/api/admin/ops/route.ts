@@ -1,3 +1,4 @@
+import { withdrawPublication } from '@/lib/ops/review';
 import { refreshResearch, type Research } from '@/lib/ops/research';
 import { persistedDraft } from '@/lib/kb/harvester';
 import { control } from '@/lib/ops/events';
@@ -51,6 +52,7 @@ const input = z.object({
     'suspend',
     'note',
     'costs',
+    'withdrawPublication',
     'research',
     'saveIdea',
     'analyze',
@@ -80,7 +82,10 @@ export async function POST(req: Request) {
   const actor = access.user?.id;
   try {
     await ensureOps();
-    if (action === 'research') {
+    if (action === 'withdrawPublication') {
+      if (!id) return bad();
+      await withdrawPublication(id, actor);
+    } else if (action === 'research') {
       await refreshResearch();
     } else if (action === 'saveIdea') {
       const research = await control<Research|null>('research', null);

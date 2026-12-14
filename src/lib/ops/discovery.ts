@@ -36,6 +36,41 @@ const recipes = [
   [/sculpt|ceramic|art\b|photo|design|craft/i, 'product-photo', 'Photograph [product] as a gallery object on a floating plinth. Separate its silhouette with rim light and preserve its surface irregularities.'],
 ] as const;
 
+// Only locally authored recipes and reviewed CC0 references can become public.
+const designRefs = [
+  [
+    "Ivory label in reflected light",
+    "https://polyhaven.com/a/leather_white"
+  ],
+  [
+    "Food packaging on warm paper",
+    "https://ambientcg.com/a/Paper005"
+  ],
+  [
+    "Glossy cosmetic reveal",
+    "https://ambientcg.com/a/Metal063"
+  ],
+  [
+    "Concrete planes and afternoon shadows",
+    "https://polyhaven.com/a/concrete_floor_02"
+  ],
+  [
+    "Matte sleeve with a cutout window",
+    "https://polyhaven.com/a/clay_plaster"
+  ],
+  [
+    "Gallery lighting for sculptural products",
+    "https://clevelandart.org/art/2022.224"
+  ]
+] as const;
+
+export function designTemplate(idea: Inspiration) {
+  const index = recipes.findIndex(r => r[2] === idea.prompt && r[1] === idea.category);
+  if (index < 0 || idea.asset) return;
+  const [title, credit] = designRefs[index];
+  return { title, credit, preview: '/playbooks/cc0/design-' + index + '.webp' };
+}
+
 export function readDesignFeed(xml: string, origin: string) {
   const rows: Inspiration[] = [];
   for (const [block] of xml.matchAll(/<item\b[^>]*>[\s\S]*?<\/item>/gi)) {
@@ -76,7 +111,7 @@ export function draftPages(pages: string[], owned: Set<string>, additions: strin
     const fresh = evidence.filter(u => updates.has(u)).length;
     const title = keyword + ' | AIImageVideo';
     const draft = ['Title: ' + title, 'Meta: ' + intro, '# ' + keyword, intro, '## From input to result', example, 'CTA: ' + cta].join('\n\n');
-    return [{ keyword, target, existing: owned.has(target), fresh, evidence: [...unique.values()], draft }];
+    return [{ keyword, target, intro, example, cta, existing: owned.has(target), fresh, evidence: [...unique.values()], draft }];
   }).sort((a,b) => b.fresh-a.fresh || b.evidence.length-a.evidence.length);
 }
 

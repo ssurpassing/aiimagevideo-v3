@@ -1,3 +1,4 @@
+import { publishedGuides } from '@/lib/ops/published';
 import guides from '@/lib/seo/guide-paths.json';
 import type { MetadataRoute } from 'next';
 import { desc, eq } from 'drizzle-orm';
@@ -31,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // All commercial vertical Use-Case SEO pages
-  for (const uc of USE_CASE_CATALOG) {
+  for (const uc of [...USE_CASE_CATALOG, ...await publishedGuides()]) {
     entries.push({
       url: `${base}/use-cases/${uc.slug}`,
       lastModified: now,

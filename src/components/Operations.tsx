@@ -29,6 +29,7 @@ type Snapshot = {
   range: { bucket: number; start: number; end: number };
   state: {
     research?: Research;
+    editorialRun?: { at: number; pending:number; live:number; held:number; errors:number };
     machine: Row;
     alerts: Row;
     inventory: {
@@ -814,6 +815,30 @@ function Desk({ params }: { params: string }) {
                   {research.added.map(url=><a className="block break-all py-1 underline" key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}
                 </details>}
               </>}
+            </Panel>
+            <Panel title={t('editorTitle')} extra={<small>{date(state.editorialRun?.at)}</small>}>
+              <p className="mb-3 text-xs">{t('editorRules')}</p>
+              {state.editorialRun && <Grid items={[
+                [t('editorScanned'), state.editorialRun.pending],
+                [t('editorLive'), state.editorialRun.live],
+                [t('editorHeld'), state.editorialRun.held],
+                [t('editorErrors'), state.editorialRun.errors],
+              ]}/>}
+              <div className="mt-2 max-h-[30rem] overflow-y-auto">
+                {(s.reviews || []).map(r => <div key={String(r.id)} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 py-3">
+                  <div className="min-w-0 flex-1 text-sm">
+                    <strong className={r.status === 'live' ? 'text-emerald-700' : 'text-amber-800'}>
+                      {t(r.status==='live'?'editorLive':r.status==='held'?'editorHeld':'editorWithdrawn')}
+                    </strong>{' · '}
+                    {r.status === 'live' ? <a className="underline" target="_blank" rel="noreferrer" href={String(r.href)}>{r.title} ↗</a> : r.title}
+                    <p className="my-1 break-words text-xs">{r.reason}</p>
+                    <small>{date(r.at)} · {r.model}</small>
+                  </div>
+                  {r.status==='live' && <button disabled={working} onClick={()=>void act('withdrawPublication',{id:r.id})}>
+                    {t('withdrawPublication')}
+                  </button>}
+                </div>)}
+              </div>
             </Panel>
             {research && <Panel title={t('researchDrafts')}>
               <p className="mb-3 text-xs">{t('researchMethod')}</p>

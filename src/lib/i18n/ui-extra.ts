@@ -1631,6 +1631,14 @@ export function studioRequestError(locale: Locale, status: number, fallback: 'ch
 
 // Ops labels · zh / en (public 404 also uses ja, ko, es, fr)
 const opsLabels: Record<string,string[]> = {
+  editorTitle: ['AI 审核与发布','AI reviews and publishing'],
+  editorRules: ['自动审核本次新增内容。通过即发布。未通过保留草稿，服务异常下轮重试。撤回会移除新增内容并阻止自动重发。','New items go live on approval. Rejected items stay in draft. Service errors retry next scan. Withdrawal removes the addition and prevents automatic republication.'],
+  editorScanned: ['本轮待审','Submitted this scan'],
+  editorLive: ['已发布','Published'],
+  editorHeld: ['未通过','Held'],
+  editorWithdrawn: ['已撤回','Withdrawn'],
+  editorErrors: ['待重试','Retry pending'],
+  withdrawPublication: ['撤回发布','Withdraw publication'],
   researchTitle: ['竞品页面监测','Competitor monitor'],
   researchScan: ['立即采集','Scan now'],
   researchEmpty: ['暂无快照，首次采集将建立基线。','Run the first scan to establish a baseline.'],
@@ -1640,7 +1648,7 @@ const opsLabels: Record<string,string[]> = {
   researchDrafts: ['SEO 页面草稿','SEO page drafts'],
   researchImported: ['本次入库素材','Assets imported'],
   researchFailed: ['部分来源未更新，保留可用的上次记录','Some sources failed. Previous records retained where available.'],
-  researchMethod: ['按竞品网址匹配商业需求，草稿不会自动发布。展开查看来源和所选时段的首次落地、上传、提交、成功生成及首付。覆盖全部渠道，按访客会话首次浏览归因，账号只计一次，不能推断关键词流量。','Drafts match commercial tasks to sitemap paths and stay unpublished. Expand for sources and all-channel outcomes by first page viewed in the period. Accounts count once. These are not keyword traffic estimates.'],
+  researchMethod: ['按竞品网址匹配商业需求，AI 审核通过后自动发布。展开查看来源和所选时段的首次落地、上传、提交、成功生成及首付。覆盖全部渠道，按访客会话首次浏览归因，账号只计一次，不能推断关键词流量。','Drafts match commercial tasks to sitemap paths and go live on AI approval. Expand for sources and all-channel outcomes by first page viewed in the period. Accounts count once. These are not keyword traffic estimates.'],
   researchUpdate: ['优化原页','Update'],
   researchNew: ['候选新页','Proposed page'],
   researchDomains: ['家竞品','sites'],
@@ -1648,7 +1656,7 @@ const opsLabels: Record<string,string[]> = {
   researchIdeas: ['设计灵感与开放素材','Design feeds and open assets'],
   researchReview: ['审核模板草稿','Review drafts'],
   researchSource: ['查看来源','View source'],
-  researchNote: ['保留最近 48 条。设计站仅收录标题与链接，按主题匹配原创提示词。开放素材先存为草稿，发布前请核对来源、预览图及提示词。','Latest 48 references. Design feeds supply titles and links only. Prompts are original recipes matched to topics. Review the source, preview and prompt before publishing.'],
+  researchNote: ['保留最近 48 条。设计站仅收录标题与链接，按主题匹配原创提示词。同一模板去重，配合已核验来源的参考图提交 AI 审核。','Latest 48 references. Design feeds supply titles and links only. Prompts are original recipes matched to topics. Unique templates with vetted references go to AI review.'],
   researchSaved: ['已入库','In library'],
   researchSave: ['转为模板草稿','Save as draft'],
   cc0Reference: ['CC0 参考素材 · 非生成效果','CC0 reference · not a render','CC0 참고 자료 · 생성 결과 아님','CC0 参考素材・生成例ではありません','Referencia CC0 · no es un resultado generado','Référence CC0 · visuel non généré'],
@@ -2036,3 +2044,43 @@ export function storeText(locale: Locale, store: keyof typeof storeCopy) {
     storeCopy[store][{ zh: 0, en: 1, ja: 2, ko: 3, es: 4, fr: 5 }[locale]];
   return { title, description, steps: [first,second,third], question, answer };
 }
+
+// Editorial additions for reviewed English landing pages. UI controls use the Studio locale.
+export const editorialCopy = {
+  'ghost-mannequin-photography': {
+    zh: '服装空心人台摄影', vertical: 'product-photo',
+    intro: '用服装正面和领口内侧的实拍参考，检查版型、接缝和印花。',
+    prompt: 'Create a front-facing hollow garment photo from my front and inner-neck references. Reproduce the inside label only if visible. Preserve hem, sleeve width, stitching and pattern alignment on white. No person or hanger.',
+    steps: ['Photograph the front and inner collar at the same scale. Include the full hem and both sleeves.', 'Upload both views. Ask for a centered garment on white with a shallow shadow under the collar.', 'Compare the neckline depth, seams, label and print against both originals. Reject invented interior details.'],
+    stepsZh: ['以相同比例拍摄正面与领口内侧，保留袖口和下摆。','上传两张参考图，使用白底居中构图并保留领口阴影。','核对领口深度、接缝和印花，剔除虚构的内侧细节。'],
+    question: 'What if I only have the front view?', answer: 'Use a flat lay if the inside is hidden. A front photo cannot verify an inner label or collar lining.',
+    qZh: '只有正面图怎么办？', aZh: '建议先用平铺图。正面图无法验证领口内衬和标签。',
+  },
+  'flat-lay-photography': {
+    zh: '商品俯拍平铺图', vertical: 'material-background',
+    intro: '以俯拍构图展示商品，分别检查方形和竖版裁切。',
+    prompt: 'Arrange my product on pale linen in a true overhead shot. Keep the logo upright, preserve the product outline and add only the single prop supplied. Use natural contact shadows and keep all edges inside the center square.',
+    steps: ['Pick one hero item and a prop that explains its use. Remove other objects from the reference.', 'Keep the camera directly overhead and the main product inside a central square. Leave breathing room for a 4:5 crop.', 'Compare both crops. Check shadow direction, repeated accessories and legibility of the mark at thumbnail size.'],
+    stepsZh: ['选一件主商品和一件能说明用途的道具。','镜头垂直向下，主商品放在中央方形范围，给竖版裁切留白。','核对两种裁切下的阴影、配件数量及缩略图标志。'],
+    question: 'How can I keep a set consistent?', answer: 'Reuse the same background reference and light direction. Change only the item and check relative scale across the set.',
+    qZh: '如何统一系列风格？',aZh: '复用背景参考和光线方向，只替换商品并检查相对大小。',
+  },
+  'food-product-photography': {
+    zh: '食品包装与商品摄影',vertical: 'product-photo',
+    intro: '用包装图和真实原料参考制作食品商品图，保留包装文字和真实份量。',
+    prompt: 'Show my coffee pouch standing on warm paper with a small arc of the supplied beans. Use side light and soft contact shadows. Keep the seal, package size, logo, printed weight and all label text unchanged. No extra ingredients.',
+    steps: ['Photograph the sealed product head-on. Take a second picture of a real serving or a single ingredient.', 'Start with a quiet catalog frame. For the campaign version, use the same pack and place a small amount of the ingredient beside it.', 'Check weight, flavor name, serving size and seal. Replace unreadable text with original artwork before publishing.'],
+    stepsZh: ['正面拍摄密封包装，另拍一张真实份量或单一原料。','先做简洁目录图，再将少量原料摆在同一包装旁。','核对净含量、口味、份量和封口，模糊文字用原稿替换。'],
+    question: 'Can I add garnishes to a listing photo?', answer: 'Only show ingredients that belong to the product. Keep serving suggestions separate from the image that shows what the buyer receives.',
+    qZh: '能加装饰性配料吗？',aZh: '只使用商品实际包含的原料，食用建议与实际交付图分开展示。',
+  },
+  'packaging-mockup': {
+    zh: '包装效果图',vertical: 'packaging',
+    intro: '用已有设计稿预览纸盒折线、套封和品牌图案的位置。',
+    prompt: 'Use the supplied box dimensions and artwork to preview a matte carton from a three-quarter angle. Keep the front and right panels in order. Keep the logo clear of the seam. No invented copy, badges or certifications.',
+    steps: ['Supply the flat artwork, a photo of the carton and its width, height and depth.', 'Compare a head-on view with a three-quarter view. Check where the brand mark lands relative to the fold.', 'Verify panel order, barcode position and seam placement on the original dieline before any print decision.'],
+    stepsZh: ['提供平面稿、纸盒照片和长宽高。','对照正面与斜侧面，检查标志和折线的距离。','印刷前在原始刀模上确认面板顺序、条码和接缝。'],
+    question: 'Can this preview go straight to print?',answer: 'No. Use it to review the concept. The printer needs verified dimensions, bleed, color settings and production artwork.',
+    qZh: '效果图能直接印刷吗？',aZh: '效果图用于评审，印刷必须使用核对过尺寸、出血和色彩的生产稿。',
+  },
+} as const;

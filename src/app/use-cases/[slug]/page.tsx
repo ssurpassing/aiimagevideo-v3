@@ -1,3 +1,4 @@
+import { publishedSections } from '@/lib/ops/published';
 import { industryFor, isWorkflow, resolveBrief } from '@/lib/seo/workflows';
 import { studioText } from '@/lib/i18n/ui-extra';
 import { localizedGuide } from '@/lib/seo/catalog';
@@ -27,7 +28,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const guide = getUseCaseBySlug(slug);
+  const section = (await publishedSections()).find(s => s.target === '/use-cases/' + slug);
+  const guide = getUseCaseBySlug(slug) ?? section?.guide;
   if (!guide) return { title: 'Use Case Not Found' };
 
   const uc = localizedGuide(guide, await getServerLocale());
@@ -49,7 +51,8 @@ export async function generateMetadata({
 
 export default async function UseCaseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const guide = getUseCaseBySlug(slug);
+  const section = (await publishedSections()).find(s => s.target === '/use-cases/' + slug);
+  const guide = getUseCaseBySlug(slug) ?? section?.guide;
   if (!guide) notFound();
 
   const industry = industryFor('use-cases/' + slug);
@@ -244,6 +247,20 @@ export default async function UseCaseDetailPage({ params }: { params: Promise<{ 
             </div>
           )}
         </section>
+
+        {section && !section.guide && locale === 'en' && (
+          <section className="mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-6">
+            <h2 className="font-display text-lg font-bold">{section.heading}</h2>
+            <p className="mt-2 text-sm">{section.intro}</p>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-stone-600">{section.example}</p>
+          </section>
+        )}
+        {section?.guide && (
+          <section className="mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-6">
+            <h2 className="font-display text-lg font-bold">{studioText(locale, 'editPrompt')}</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed">{isZh ? uc.starterPromptZh : uc.starterPromptEn}</p>
+          </section>
+        )}
 
         {/* Recommended Models */}
         <section className="mt-8">
