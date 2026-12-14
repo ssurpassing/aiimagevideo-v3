@@ -1,5 +1,5 @@
 import { creativeReview, isContentFilterError } from '@/lib/ai/creative-review';
-import {conversationOnly} from '@/lib/ai/conversation';
+import { conversationOnly, singleOutput } from '@/lib/ai/conversation';
 import { studioTools } from '@/lib/ai/studio-tools';
 import { normalizeLocale } from '@/lib/i18n/locale';
 import { opsText } from '@/lib/i18n/ui-extra';
@@ -58,13 +58,13 @@ Respond to the latest user turn in context. It can be a question, a choice, a co
        - If the user asks for **"1 张 / 1 条 / 1 套方案 / 1 个方向"** (1 deliverable/concept), output **EXACTLY 1** high-impact \`conceptCard\` — DO NOT pad to 3 cards!
        - If the user asks for **"2 个 / 2 张"** (or specifies 2 distinct deliverables like "1 张主图 + 1 张卖点图"), output **EXACTLY 2** \`conceptCards\`.
        - If the user asks for **"4 个 / 4 张"**, output **4** \`conceptCards\`.
-       - Only default to **3** distinct \`conceptCards\` when the user does NOT specify a count (e.g., "帮我策划茶具上新视觉").
+       - Default to ONE card for a production brief. Only offer multiple directions when requested. One film (一部广告片) means one deliverable even with multiple shots.
      - **Strict Real-Subject Fidelity Rule**: Whenever the user shares a brand name, product, or website URL (and \`analyze_webpage\` reads it), **EVERY concept card MUST promote that exact product, brand, or SaaS website** (e.g., if the URL is an AI web studio SaaS, craft SaaS hero visuals / Bento feature posters / UI product showcases for that exact website). **NEVER** invent an unrelated placeholder product (like a "magnetic power bank" or "ceramic mug")!
      - **Cost-Smart Model Selection Rule**: By default, pick high-value affordable models so users get great output without burning huge credits:
        - For **Images**: prefer \`nano-banana-3\`, \`flux-3/klein\`, \`seedream/5-5\`, or \`gpt-image-2-6/flare\`.
        - For **Videos**: prefer \`veo-3-1\`, \`bytedance/seedance-v1-pro-fast\` (requires a reference image), \`google/gemini-omni-flash-1-2\`, or \`pixverse-v6-max/text-to-video\`.
        - **DO NOT** pick premium high-cost video models (\`kling-4.0/*\`, \`happywan/video\`, \`kling-3.0-omni\`) unless the user explicitly asks for them or has set one as their preferred default model!
-  3. Write a warm, human, conversational response in the user's language (displayed in the left-side AI Creative Director chat pane): briefly introduce the exact concepts you placed on the right-side canvas in plain human language (NO raw prompt code dumps!), then ask 1 helpful follow-up question guiding the user on what to render or refine next (e.g., uploading a product photo, tweaking style, or rendering their favorite card).
+- A board is a draft only. Never claim a render, locked frame, audio or completed asset without a corresponding tool result. Only mention reference roles actually supplied. Do not narrate actions before calling tools. Ask only for missing essential details.
 - Research and comparisons may stand alone. Do not infer a request to create assets from them.
 
 ## Strict Pricing & Adaptation Rules
@@ -125,7 +125,8 @@ function buildKbSynthesizedBoard(params: {
   const tertiary = playbooks[2] || secondary || primary;
   const paletteHex = extractHexCodes(userQuery);
   const shortTopic = userQuery.replace(/[，。！？、\n].*$/, '').slice(0, 32);
-  const isVideoIntent =
+  const single = singleOutput(userQuery);
+  const isVideoIntent = single ? single.mediaType === 'video' :
     agentMode === 'video' ||
     getModelDefinition(preferredModel).mediaType === 'video' ||
     /video|reel|tiktok|veo|kling|seedance|sora|wan|runway|视频|短片|运镜|广告片/i.test(userQuery);
@@ -145,7 +146,7 @@ function buildKbSynthesizedBoard(params: {
       ? def.mediaType === 'video'
         ? def.id
         : 'veo-3-1'
-      : def.id,
+      : def.mediaType === 'image' ? def.id : 'nano-banana-3',
     isVideoIntent ? 'video' : 'image'
   );
   const secondaryModel = pickActiveModel(
@@ -195,7 +196,10 @@ function buildKbSynthesizedBoard(params: {
           `${selectedCard.prompt}\n\n[Refinement Directive]\n${userQuery}`
         ),
       ]
-    : [
+    : single
+      ? [makeCard('dir-a', shortTopic, shortTopic, userQuery, primaryModel,
+          single.ratio || preferredAspectRatio || getModelDefinition(primaryModel).defaultAspectRatio, userQuery)]
+      : [
         makeCard(
           'dir-a',
           isVideoIntent ? 'Direction A · 4K Commercial Film' : 'Direction A · Primary Hero',
@@ -230,7 +234,7 @@ function buildKbSynthesizedBoard(params: {
     boardTitle: `${shortTopic}`,
     vertical: primary?.vertical || 'ecommerce',
     strategyBrief: {
-      executiveSummary: `Retrieved ${playbooks.length} proven playbooks and composed 3 tailored ${isVideoIntent ? 'video' : 'visual'} directions for "${shortTopic}".`,
+      executiveSummary: `Retrieved ${playbooks.length} proven playbooks and composed ${conceptCards.length} tailored ${isVideoIntent ? 'video' : 'visual'} directions for "${shortTopic}".`,
       whyItWorks:
         primary?.report?.whyItWorks ||
         'Combines clear focal hierarchy, physical studio lighting, and disciplined brand color tokens.',
@@ -487,7 +491,23 @@ export async function POST(req: Request) {
 
     const direct=body.workflowMode==='direct';
     const discussing=conversationOnly(lastUserText);
-    const allowRender=direct&&!discussing&&preferredModel===body.preferredModel;
+    const single = body.selectedCard ? undefined : singleOutput(lastUserText);
+    const settings = normalizeMediaParams(preferredModel, {
+      ...referenceOptions, aspectRatio: preferredAspectRatio ?? single?.ratio,
+    });
+    const allowRender = direct && !discussing && preferredModel === body.preferredModel &&
+      (!single || (settings.def.mediaType === single.mediaType &&
+        (!single.ratio || settings.aspectRatio === single.ratio) &&
+        settings.credits === normalizeMediaParams(preferredModel, {
+          ...referenceOptions, aspectRatio: preferredAspectRatio,
+        }).credits));
+    const allowBoard = !discussing && !(direct && single);
+    let receipt = '';
+    const local = (key: string) => opsText(normalizeLocale(body.locale), key);
+    if (single && !discussing) {
+      contextBlock += '\nOne ' + single.mediaType + ' deliverable. Preserve all constraints in ONE complete prompt including the full camera movement. Do not split into options or separate shots.';
+      if (direct && !allowRender) contextBlock += '\nSelected settings cannot honor this request at the displayed price. Ask to select a compatible model and ratio. No task has been submitted.';
+    }
     contextBlock+=discussing
       ? '\nConversation turn. Interpret a choice using prior messages. If there are no options yet, ask what the user means. Respond naturally and briefly. Do not create a board or render.'
       : direct
@@ -650,18 +670,22 @@ export async function POST(req: Request) {
         }),
         execute: async (boardInput) => {
           toolCallsCount++;
-          const enrichedCards = boardInput.conceptCards.map((c, idx) => {
-            const type = c.mediaType ?? agentMode;
+          if (!allowBoard) throw new Error('Board unavailable this turn');
+          const consolidate = single && boardInput.conceptCards.length > 1;
+          const cards = consolidate ? boardInput.conceptCards.slice(0, 1) : boardInput.conceptCards;
+          const enrichedCards = cards.map((c, idx) => {
+            const type = single?.mediaType ?? c.mediaType ?? agentMode;
             const fallback = type === 'video' ? userDefaultVideo : userDefaultImage;
             const chosen = getModelDefinition(c.model || preferredModel);
-            const norm = normalizeMediaParams(available((!c.model || c.mediaType) && chosen.mediaType !== type ? fallback : chosen.id).id, {
+            const norm = normalizeMediaParams(available((single || !c.model || c.mediaType) && chosen.mediaType !== type ? fallback : chosen.id).id, {
               ...referenceOptions,
-              aspectRatio: c.aspectRatio,
+              aspectRatio: single?.ratio ?? c.aspectRatio,
               resolution: c.resolution,
               durationSec: c.durationSec,
             });
             return {
               ...c,
+              ...(consolidate ? { prompt: lastUserText, title: boardInput.boardTitle, tag: boardInput.boardTitle, rationale: lastUserText } : {}),
               cardId: c.cardId || `dir-${idx + 1}`,
               model: norm.def.id,
               mediaType: norm.def.mediaType,
@@ -673,6 +697,7 @@ export async function POST(req: Request) {
           });
           const fullBoard = {
             ...boardInput,
+            ...(consolidate ? { strategyBrief: { ...boardInput.strategyBrief, executiveSummary: lastUserText } } : {}),
             conceptCards: enrichedCards,
             updatedAt: new Date().toISOString(),
           };
@@ -693,6 +718,7 @@ export async function POST(req: Request) {
               )
               .catch(() => {});
           }
+          if (single) receipt = local('draftOnly');
           return fullBoard;
         },
       }),
@@ -706,7 +732,6 @@ export async function POST(req: Request) {
           rendered=true;
           const resolvedModel=getModelDefinition(preferredModel);
           const directId='direct-'+crypto.randomUUID();
-          const settings=normalizeMediaParams(resolvedModel.id,{aspectRatio:preferredAspectRatio,...referenceOptions});
           if(!resolvedModel.supportsTextToMedia&&!attachedImageUrls.length)return {status:'requires_reference',message:'Ask for a source image first.'};
           try {
             const submitted = await submitMediaTask({
@@ -722,6 +747,7 @@ export async function POST(req: Request) {
               cardId: directId,
               sessionId,
             });
+            receipt = local('renderQueued');
             return { ...submitted, cardId: directId, prompt };
           } catch (err) {
             const e = err as Error & { code?: string };
@@ -749,10 +775,10 @@ export async function POST(req: Request) {
       originalMessages: messages,
       execute: async ({ writer }) => {
         let llmProducedOutput = false;
-        const reply = (label: 'chatFiltered' | 'chatAsk') => {
+        const reply = (text: string) => {
           const id = crypto.randomUUID();
           writer.write({ type: 'text-start', id });
-          writer.write({ type: 'text-delta', id, delta: opsText(normalizeLocale(body.locale), label) });
+          writer.write({ type: 'text-delta', id, delta: text });
           writer.write({ type: 'text-end', id });
         };
         let llmErrorText = '';
@@ -773,8 +799,8 @@ export async function POST(req: Request) {
             messages: convertToModelMessages(messages),
             tools: boardTools,
             activeTools:(Object.keys(boardTools) as Array<keyof typeof boardTools>).filter(k=>
-              (k!=='generate_visual'||allowRender) && (!discussing||k!=='publish_visual_board')),
-            stopWhen: stepCountIs(5),
+              (k!=='generate_visual'||allowRender) && (allowBoard||k!=='publish_visual_board')),
+            stopWhen: [stepCountIs(5), () => Boolean(receipt)],
           });
 
           const reader = result.toUIMessageStream().getReader();
@@ -786,7 +812,7 @@ export async function POST(req: Request) {
             if (value.type === 'finish' && value.finishReason === 'content-filter') providerFiltered = true;
             if (value.type === 'error' && isContentFilterError(value.errorText)) providerFiltered = true;
             if (value.type === 'finish' && providerFiltered && !llmProducedOutput) {
-              reply('chatFiltered');
+              reply(local('chatFiltered'));
               llmProducedOutput = true;
             }
             if (value.type === 'error' && !llmProducedOutput) {
@@ -802,6 +828,7 @@ export async function POST(req: Request) {
             ) {
               llmProducedOutput = true;
             }
+            if (value.type === 'finish' && receipt) reply(receipt);
             writer.write(value);
           }
 
@@ -853,7 +880,7 @@ export async function POST(req: Request) {
           });
 
           if (providerFiltered || discussing || direct || messages.length > 1) {
-            reply(providerFiltered ? 'chatFiltered' : 'chatAsk');
+            reply(local(providerFiltered ? 'chatFiltered' : 'chatAsk'));
             return;
           }
           const kbCallId = `call_kb_${crypto.randomBytes(4).toString('hex')}`;
@@ -924,7 +951,7 @@ export async function POST(req: Request) {
             output: synthesizedBoard,
           });
 
-          const summaryMsg = `Retrieved ${matchedPlaybooks.length} playbooks from the Knowledge Base and composed 3 ready-to-render visual directions. (Upstream LLM temporarily fell back: ${llmErrorText})`;
+          const summaryMsg = single ? local('draftOnly') : `Retrieved ${matchedPlaybooks.length} playbooks from the Knowledge Base and composed ${synthesizedBoard.conceptCards.length} ready-to-render visual directions. (Upstream LLM temporarily fell back: ${llmErrorText})`;
           writer.write({ type: 'text-start', id: txtId });
           writer.write({ type: 'text-delta', id: txtId, delta: summaryMsg });
           writer.write({ type: 'text-end', id: txtId });

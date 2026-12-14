@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationOnly } from '../src/lib/ai/conversation';
+import { conversationOnly, singleOutput } from '../src/lib/ai/conversation';
 import { planBrief, quoteFor } from '../src/lib/ai/studio-tools';
 import { getModelDefinition, normalizeMediaParams } from '../src/lib/ai/model-catalog';
 import { parseFeed } from '../src/lib/kb/harvester';
@@ -89,4 +89,15 @@ test('archive verified source images and retain their attribution', () => {
   const attachment = 'https://github.com/user-attachments/assets/598b540a-ffd1-4609-b11b-fb786a436475';
   assert.equal(reusableCover('ZeroLu/awesome-nanobanana-pro', attachment, '')?.kind, 'image');
   assert.equal(reusableCover('other/repo', attachment, ''), undefined);
+});
+
+test('one yacht commercial is one output, even with camera moves and reference photos', () => {
+  const brief = '使用上传的参考图片，制作一部高端电影级游艇广告片。海浪与阳光反射，三个镜头，竖屏格式为9:16。禁止添加人物、文字和水印。';
+  assert.deepEqual(singleOutput(brief), { mediaType: 'video', ratio: '9:16' });
+  assert.equal(singleOutput('生成一张产品海报，4：5')?.ratio, '4:5');
+  assert.equal(singleOutput('Make one cinematic yacht commercial, 9:16')?.mediaType, 'video');
+  for (const text of ['选第一个视频', '一部广告片，给我三套方案', '一张海报和一条视频', '1', '三条视频']) {
+    assert.equal(singleOutput(text), undefined, text);
+  }
+  assert.equal(conversationOnly('制作一部游艇广告片需要多少积分？'), true);
 });

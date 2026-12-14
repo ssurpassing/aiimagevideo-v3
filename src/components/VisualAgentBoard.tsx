@@ -2441,8 +2441,8 @@ export function VisualAgentBoard({
                         setPreferredModel(userDefaultModels.videoModel);
                         void dispatchMission(
                           isZh
-                            ? '请把最适合转化的主视觉方向，延展策划成 3 套高性价比商业广告视频方案（优先使用我的默认视频模型及 Veo 3.1 Lite / Seedance 1.0 Pro Fast / Gemini Omni 1.2 Flash）。'
-                            : 'Extend the strongest visual direction into 3 cost-smart commercial video concepts (preferring my default video model, Veo 3.1 Lite, Seedance 1.0 Pro Fast, or Gemini Omni 1.2 Flash).',
+                            ? '请把最适合转化的主视觉方向，延展策划成一部商业广告片（优先使用我的默认视频模型及 Veo 3.1 Lite / Seedance 1.0 Pro Fast / Gemini Omni 1.2 Flash）。'
+                            : 'Extend the strongest visual direction into one commercial (preferring my default video model, Veo 3.1 Lite, Seedance 1.0 Pro Fast, or Gemini Omni 1.2 Flash).',
                           'plan',
                           {
                             agentMode: 'video',
@@ -2459,8 +2459,8 @@ export function VisualAgentBoard({
                       onClick={() =>
                         dispatchMission(
                           isZh
-                            ? '我想换一种更极简奢华的杂志高级风，帮我重新调整这 3 套方案的构图与光影。'
-                            : 'Switch the aesthetic to a cleaner minimalist luxury editorial look and refresh all 3 concepts.'
+                            ? '我想换一种更极简奢华的杂志高级风，帮我重新调整现有方案的构图与光影，保持方案数量不变。'
+                            : 'Switch the aesthetic to a cleaner minimalist luxury editorial look and refresh the existing concepts without changing their count.'
                         )
                       }
                       className="rounded-full border border-[#E2DFD5] bg-white px-3 py-1 text-[11px] font-semibold text-[#3D3A33] transition hover:border-[#141413] hover:text-[#141413]"
