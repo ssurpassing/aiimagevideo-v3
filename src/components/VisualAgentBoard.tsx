@@ -117,6 +117,7 @@ export type BoardConceptCard = {
 };
 
 export type VisualBoardPayload = {
+  promptOnly?: boolean;
   boardTitle: string;
   vertical: string;
   strategyBrief: {
@@ -1100,6 +1101,8 @@ export function VisualAgentBoard({
     card: BoardConceptCard,
     override?: { modelId?: string; resolution?: string; durationSec?: number; newDirectCard?: boolean }
   ) => {
+    const prompt = cardPrompts[card.cardId] ?? card.prompt;
+    if (!prompt.trim()) return;
     const activeModelId =
       override?.modelId || cardModels[card.cardId] || card.model || preferredModel;
     const norm = normalizeMediaParams(activeModelId, {
@@ -1144,7 +1147,7 @@ export function VisualAgentBoard({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: cardPrompts[card.cardId] || card.prompt,
+          prompt,
           model: modelDef.id,
           aspectRatio: norm.aspectRatio,
           resolution: norm.resolution,
@@ -2421,7 +2424,7 @@ export function VisualAgentBoard({
               )}
 
               {/* Friendly Guided Next-Step Suggestion Chips (zero cold-start friction!) */}
-              {!isRunning && messages.length > 0 && (
+              {!isRunning && !board?.promptOnly && messages.length > 0 && (
                 <div className="space-y-1.5 pl-8 pt-1">
                   <div className="text-[10.5px] font-bold text-[#8A8579]">{ui.nextSteps}</div>
                   <div className="flex flex-wrap gap-1.5">
@@ -2599,18 +2602,20 @@ export function VisualAgentBoard({
                     {board?.conceptCards?.length ? ` (${board.conceptCards.length})` : ''}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setCanvasTab('strategy')}
-                  className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1.5 transition sm:min-h-0 sm:px-2.5 ${
-                    canvasTab === 'strategy'
-                      ? 'bg-[#141413] text-[#FACC15]'
-                      : 'text-[#5C584F] hover:text-[#141413]'
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>{ui.tabStrategy}</span>
-                </button>
+                {!board?.promptOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setCanvasTab('strategy')}
+                    className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1.5 transition sm:min-h-0 sm:px-2.5 ${
+                      canvasTab === 'strategy'
+                        ? 'bg-[#141413] text-[#FACC15]'
+                        : 'text-[#5C584F] hover:text-[#141413]'
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>{ui.tabStrategy}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setCanvasTab('references')}
@@ -2636,7 +2641,7 @@ export function VisualAgentBoard({
               {canvasTab === 'concepts' && (
                 <div className="mx-auto max-w-5xl space-y-5">
                   {/* Quiet 1-line Strategy Takeaway + Palette Dots */}
-                  {board && (
+                  {board && !board.promptOnly && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E3DA] bg-white px-4 py-3 shadow-2xs">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         {board.strategyBrief.paletteHex?.length > 0 && (
@@ -2703,7 +2708,38 @@ export function VisualAgentBoard({
                         const isSelected = selectedCard?.cardId === card.cardId;
                         const settingsOpen = settingsCardId === card.cardId;
                         const promptOpen = expandedPromptCardId === card.cardId;
-                        const activePrompt = cardPrompts[card.cardId] || card.prompt;
+                        const activePrompt = cardPrompts[card.cardId] ?? card.prompt;
+                        const inlinePrompt = board.promptOnly && renderState.status === 'idle' && card.cardId.startsWith('prompt-');
+                        const editor = (
+                          <div className="w-full space-y-1.5 text-left rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] p-3">
+                            <div className="flex items-center justify-between text-[10.5px] font-bold text-[#666259]">
+                              <span>{ui.advancedPrompt}</span>
+                              <button
+                                type="button"
+                                onClick={() => copyPrompt(card.cardId, activePrompt)}
+                                className="inline-flex items-center gap-1 hover:text-[#141413]"
+                              >
+                                {copiedId === card.cardId ? (
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                                {ui.copy}
+                              </button>
+                            </div>
+                            <textarea
+                              rows={inlinePrompt ? 7 : 4}
+                              value={activePrompt}
+                              onChange={(e) =>
+                                setCardPrompts((prev) => ({
+                                  ...prev,
+                                  [card.cardId]: e.target.value,
+                                }))
+                              }
+                              className="w-full rounded-xl border border-[#DFDCD2] bg-white p-2.5 font-mono text-base lg:text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:outline-none"
+                            />
+                          </div>
+                        );
                         const activeModelId = cardModels[card.cardId] || card.model || preferredModel;
                         const norm = normalizeMediaParams(activeModelId, {
                           referenceCount: attachedUrls.length, usesFrames,
@@ -2863,19 +2899,23 @@ export function VisualAgentBoard({
                                   </div>
 
                                   <div className="my-auto flex flex-col items-center px-1.5 py-2 text-center">
-                                    <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E7E4DC] bg-white text-[#CA8A04] shadow-2xs">
-                                      {isVideoCard ? (
-                                        <Film className="h-5 w-5" />
-                                      ) : (
-                                        <Sparkles className="h-5 w-5" />
-                                      )}
-                                    </div>
-                                    <h3 className="font-display text-[15px] font-bold leading-snug text-[#141413]">
-                                      {card.title}
-                                    </h3>
-                                    <p className="mt-1 line-clamp-2 max-w-md text-xs leading-relaxed text-[#5C584F]">
-                                      {card.rationale}
-                                    </p>
+                                    {inlinePrompt ? editor : (
+                                      <>
+                                        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E7E4DC] bg-white text-[#CA8A04] shadow-2xs">
+                                          {isVideoCard ? (
+                                            <Film className="h-5 w-5" />
+                                          ) : (
+                                            <Sparkles className="h-5 w-5" />
+                                          )}
+                                        </div>
+                                        <h3 className="font-display text-[15px] font-bold leading-snug text-[#141413]">
+                                          {card.title}
+                                        </h3>
+                                        <p className="mt-1 line-clamp-2 max-w-md text-xs leading-relaxed text-[#5C584F]">
+                                          {card.rationale}
+                                        </p>
+                                      </>
+                                    )}
 
                                     {cardNeedsRef ? (
                                       <button
@@ -2889,6 +2929,7 @@ export function VisualAgentBoard({
                                     ) : (
                                       <button
                                         type="button"
+                                        disabled={!activePrompt.trim()}
                                         onClick={() => handleRenderCard(card)}
                                         className="mt-3.5 inline-flex items-center gap-2 rounded-xl bg-[#141413] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#2A2A26]"
                                       >
@@ -3210,36 +3251,7 @@ export function VisualAgentBoard({
                               })()}
 
                               {/* Optional Prompt Editor (hidden by default so beginners aren't overwhelmed!) */}
-                              {promptOpen && (
-                                <div className="space-y-1.5 rounded-2xl border border-[#EFECE4] bg-[#FAF9F5] p-3">
-                                  <div className="flex items-center justify-between text-[10.5px] font-bold text-[#666259]">
-                                    <span>{ui.advancedPrompt}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => copyPrompt(card.cardId, activePrompt)}
-                                      className="inline-flex items-center gap-1 hover:text-[#141413]"
-                                    >
-                                      {copiedId === card.cardId ? (
-                                        <Check className="h-3 w-3 text-emerald-600" />
-                                      ) : (
-                                        <Copy className="h-3 w-3" />
-                                      )}
-                                      {ui.copy}
-                                    </button>
-                                  </div>
-                                  <textarea
-                                    rows={4}
-                                    value={activePrompt}
-                                    onChange={(e) =>
-                                      setCardPrompts((prev) => ({
-                                        ...prev,
-                                        [card.cardId]: e.target.value,
-                                      }))
-                                    }
-                                    className="w-full rounded-xl border border-[#DFDCD2] bg-white p-2.5 font-mono text-base lg:text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:outline-none"
-                                  />
-                                </div>
-                              )}
+                              {promptOpen && !inlinePrompt && editor}
 
                               {/* Inline Image -> Video Conversion Assistant */}
                               {showConvertBanner && convertVideoCard && (
@@ -3596,22 +3608,24 @@ export function VisualAgentBoard({
                                     {isSelected ? ui.selected : ui.refine}
                                   </button>
 
-                                  <button
-                                    type="button"
-                                    aria-expanded={promptOpen}
-                                    onClick={() => {
-                                      setExpandedPromptCardId(promptOpen ? null : card.cardId);
-                                      if (!promptOpen) setSettingsCardId(null);
-                                    }}
-                                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                      promptOpen
-                                        ? 'border-[#141413] bg-[#FAF9F5] text-[#141413]'
-                                        : 'border-[#E7E4DC] bg-white text-[#666259] hover:text-[#141413]'
-                                    }`}
-                                  >
-                                    <SlidersHorizontal className="h-3 w-3" />
-                                    {studioText(locale, 'editPrompt')}
-                                  </button>
+                                  {!inlinePrompt && (
+                                    <button
+                                      type="button"
+                                      aria-expanded={promptOpen}
+                                      onClick={() => {
+                                        setExpandedPromptCardId(promptOpen ? null : card.cardId);
+                                        if (!promptOpen) setSettingsCardId(null);
+                                      }}
+                                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                        promptOpen
+                                          ? 'border-[#141413] bg-[#FAF9F5] text-[#141413]'
+                                          : 'border-[#E7E4DC] bg-white text-[#666259] hover:text-[#141413]'
+                                      }`}
+                                    >
+                                      <SlidersHorizontal className="h-3 w-3" />
+                                      {studioText(locale, 'editPrompt')}
+                                    </button>
+                                  )}
 
                                   {(renderState.status === 'completed' ||
                                     renderState.status === 'failed') && (

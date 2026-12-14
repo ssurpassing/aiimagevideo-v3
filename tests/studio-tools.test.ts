@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationOnly, singleOutput } from '../src/lib/ai/conversation';
+import { conversationOnly, readyPrompt, singleOutput } from '../src/lib/ai/conversation';
 import { planBrief, quoteFor } from '../src/lib/ai/studio-tools';
 import { getModelDefinition, normalizeMediaParams } from '../src/lib/ai/model-catalog';
 import { parseFeed } from '../src/lib/kb/harvester';
@@ -100,4 +100,24 @@ test('one yacht commercial is one output, even with camera moves and reference p
     assert.equal(singleOutput(text), undefined, text);
   }
   assert.equal(conversationOnly('制作一部游艇广告片需要多少积分？'), true);
+});
+
+test('ready production prompts keep exact copy and negatives with only line breaks added', () => {
+  const text = '使用上传的参考图片，制作一部高端电影级游艇广告片。海浪与阳光反射，8秒，竖屏9:16。追求照片级真实感。禁止添加人物、文字和水印。';
+  const draft = readyPrompt(text);
+  assert.equal(draft?.prompt, text.replace(/。(?!$)/g, '。\n'));
+  assert.equal(draft?.mediaType, 'video');
+  assert.equal(draft?.durationSec, 8);
+  assert.equal(draft?.ratio, '9:16');
+  assert.equal(readyPrompt('生成一张白底红色运动鞋主图')?.mediaType, 'image');
+  assert.equal(readyPrompt('制作一张海报，文案是“今天。明天。”，4:5')?.prompt, '制作一张海报，文案是“今天。明天。”，4:5');
+  assert.equal(readyPrompt('A photo of a red shoe. White background. No text.')?.prompt, 'A photo of a red shoe.\nWhite background.\nNo text.');
+});
+
+test('planning and questions are not reduced to a formatted draft', () => {
+  for (const text of ['1', '做一条视频', '制作一部广告片，9:16，先讨论一下', '游艇视频，9:16，帮我做分镜',
+    '生成三张产品海报，4:5', '一张海报和一条视频，白底', '短片，9:16，多少钱？', 'Compare two product photos, 4:5',
+    'Research a yacht video, 9:16', 'I want three videos, 16:9']) {
+    assert.equal(readyPrompt(text), undefined, text);
+  }
 });

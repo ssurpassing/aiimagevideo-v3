@@ -1,5 +1,5 @@
 import { creativeReview, isContentFilterError } from '@/lib/ai/creative-review';
-import { conversationOnly, singleOutput } from '@/lib/ai/conversation';
+import { conversationOnly, readyPrompt, singleOutput } from '@/lib/ai/conversation';
 import { studioTools } from '@/lib/ai/studio-tools';
 import { normalizeLocale } from '@/lib/i18n/locale';
 import { opsText } from '@/lib/i18n/ui-extra';
@@ -512,7 +512,29 @@ export async function POST(req: Request) {
       ? '\nConversation turn. Interpret a choice using prior messages. If there are no options yet, ask what the user means. Respond naturally and briefly. Do not create a board or render.'
       : direct
         ? '\nDirect preference: a complete standalone image or video prompt is a render request. Only then, or on an explicit instruction to render now with enough context, call generate_visual once without a board. Use the selected model and settings. Treat selection replies, incomplete ideas, and ambiguous follow-ups as conversation. A standalone answer like a channel or color does not authorize rendering. Preserve the user prompt faithfully. A question, tentative idea, selection or discussion is never permission to spend. When unsure, talk first. If the requested settings differ, offer a plan or ask to change settings.'
-        : '\nPlanning preference. Discuss or design a board. Do not render.';
+        : '\nPlanning preference. For a clear brief, just format the supplied prompt into one editable card. Preserve exact constraints, language and copy. Skip research, alternatives and follow-up questions unless requested. Use strategy only for requests that need planning. Do not render.';
+    const saveBoard = async (fullBoard: { boardTitle: string; vertical: string; conceptCards: unknown[] }) => {
+      if (canPersistSession) {
+        await db
+          .update(v3CreativeSession)
+          .set({
+            title: fullBoard.boardTitle.slice(0, 80),
+            vertical: fullBoard.vertical,
+            activeReportJson: fullBoard,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(v3CreativeSession.id, sessionId),
+              eq(v3CreativeSession.userId, user.id)
+            )
+          )
+          .catch(() => {});
+      }
+    };
+
+    const ready = !direct && !body.selectedCard && !body.playbookSlug && !body.remixVariables
+      ? readyPrompt(lastUserText) : undefined;
     let rendered=false;
     const boardTools = {
       ...studioTools({userId:user.id,sessionId,models:activeModels,...referenceOptions,onCall:()=>{toolCallsCount++}}),
@@ -701,23 +723,7 @@ export async function POST(req: Request) {
             conceptCards: enrichedCards,
             updatedAt: new Date().toISOString(),
           };
-          if (canPersistSession) {
-            await db
-              .update(v3CreativeSession)
-              .set({
-                title: boardInput.boardTitle.slice(0, 80),
-                vertical: boardInput.vertical,
-                activeReportJson: fullBoard,
-                updatedAt: new Date(),
-              })
-              .where(
-                and(
-                  eq(v3CreativeSession.id, sessionId),
-                  eq(v3CreativeSession.userId, user.id)
-                )
-              )
-              .catch(() => {});
-          }
+          await saveBoard(fullBoard);
           if (single) receipt = local('draftOnly');
           return fullBoard;
         },
@@ -781,6 +787,34 @@ export async function POST(req: Request) {
           writer.write({ type: 'text-delta', id, delta: text });
           writer.write({ type: 'text-end', id });
         };
+        if (ready) {
+          const { mediaType, prompt, ratio, durationSec, resolution } = ready;
+          const fallback = mediaType === 'video' ? userDefaultVideo : userDefaultImage;
+          const model = settings.def.mediaType === mediaType ? preferredModel : fallback;
+          const norm = normalizeMediaParams(model, {
+            ...referenceOptions, aspectRatio: ratio ?? preferredAspectRatio, durationSec, resolution,
+          });
+          const title = prompt.split(/[。\n]/)[0].slice(0, 60) || prompt.slice(0, 60);
+          const draft = {
+            promptOnly: true, boardTitle: title, vertical: mediaType, updatedAt: new Date().toISOString(),
+            strategyBrief: {
+              executiveSummary: '', whyItWorks: '', targetAudience: '', paletteHex: [],
+              visualFormula: { subject: prompt, composition: norm.aspectRatio, lighting: '' },
+              requiredInputs: [], pitfalls: [],
+            },
+            conceptCards: [{
+              cardId: 'prompt-' + crypto.randomUUID(), tag: norm.def.name, title, rationale: '',
+              prompt, mediaType, model: norm.def.id, aspectRatio: norm.aspectRatio,
+              durationSec: norm.durationSec, resolution: norm.resolution, estimatedCredits: norm.credits,
+            }],
+          };
+          await saveBoard(draft);
+          const toolCallId = crypto.randomUUID();
+          writer.write({ type: 'tool-input-available', toolCallId, toolName: 'publish_visual_board', input: { prompt } });
+          writer.write({ type: 'tool-output-available', toolCallId, output: draft });
+          reply(local('promptReady'));
+          return;
+        }
         let llmErrorText = '';
         let activeModelId = 'unknown';
         let activeProviderType = 'unknown';
@@ -927,23 +961,7 @@ export async function POST(req: Request) {
             input: synthesizedBoard,
           });
 
-          if (canPersistSession) {
-            await db
-              .update(v3CreativeSession)
-              .set({
-                title: synthesizedBoard.boardTitle.slice(0, 80),
-                vertical: synthesizedBoard.vertical,
-                activeReportJson: synthesizedBoard,
-                updatedAt: new Date(),
-              })
-              .where(
-                and(
-                  eq(v3CreativeSession.id, sessionId),
-                  eq(v3CreativeSession.userId, user.id)
-                )
-              )
-              .catch(() => {});
-          }
+          await saveBoard(synthesizedBoard);
 
           writer.write({
             type: 'tool-output-available',
